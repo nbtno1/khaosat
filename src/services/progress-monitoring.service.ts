@@ -1,5 +1,8 @@
 import { connectToDatabase } from "@/lib/db";
 import { SurveyResponse } from "@/models/SurveyResponse";
+import { Province } from "@/models/Province";
+import { Commune } from "@/models/Commune";
+import {SurveyLink} from "@/models/SurveyLink";
 import fs from "fs";
 import path from "path";
 
@@ -63,25 +66,16 @@ export class ProgressMonitoringService {
   /**
    * Tổng hợp tiến độ toàn quốc và từng địa phương
    */
-  static async getSummary(): Promise<ProgressSummary> {
-    const provinces = this.getProvincesList();
+  static async getSummary(provinceCode?: string): Promise<ProgressSummary> {
+    await connectToDatabase();
+    const catalog = await Province.find({isActive:true,...(provinceCode?{provinceCode}:{})}).lean();
+    const provinces = catalog.map(p=>({code:p.provinceCode,name:p.fullName||p.name,target:p.targetRespondents}));
+    const currentLinks=await SurveyLink.find(provinceCode?{provinceCode}:{}).sort({updatedAt:-1}).lean();
+    const linkTokens=new Map<string,string>();for(const link of currentLinks)if(!linkTokens.has(link.provinceCode))linkTokens.set(link.provinceCode,link.token);
     const TARGET_PER_PROVINCE = 100;
-    const TOTAL_COMMUNES_NATIONWIDE = 3321; // Theo thuyết minh dự án
+    const TOTAL_COMMUNES_NATIONWIDE = await Commune.countDocuments({isActive:true,...(provinceCode?{provinceCode}:{})});
 
-    let responses: any[] = [];
-    try {
-      await connectToDatabase();
-      responses = await SurveyResponse.find({}).lean();
-    } catch {
-      responses = [];
-    }
-
-    // Nếu không có dữ liệu thực tế (mới khởi tạo hoặc môi trường demo),
-    // tạo một số dữ liệu mô phỏng đại diện cho các tỉnh để Dashboard trực quan
-    if (responses.length === 0) {
-      responses = this.generateDemoResponses();
-    }
-
+    const responses = await SurveyResponse.find(provinceCode?{"part1.provinceCode":provinceCode}:{}).lean();
     // Gom nhóm theo tỉnh
     const provinceMap = new Map<
       string,
@@ -128,7 +122,7 @@ export class ProgressMonitoringService {
       const total = entry?.total || 0;
       const valid = entry?.valid || 0;
       const communes = entry?.communes.size || 0;
-      const rate = Math.min(100, Math.round((total / TARGET_PER_PROVINCE) * 100));
+      const rate = Math.min(100, Math.round((total / (p.target || TARGET_PER_PROVINCE)) * 100));
 
       let status: "COMPLETED" | "IN_PROGRESS" | "NOT_STARTED" = "NOT_STARTED";
       if (rate >= 100) status = "COMPLETED";
@@ -137,13 +131,13 @@ export class ProgressMonitoringService {
       return {
         provinceCode: p.code,
         provinceName: p.name,
-        targetRespondents: TARGET_PER_PROVINCE,
+        targetRespondents: p.target || TARGET_PER_PROVINCE,
         totalSubmissions: total,
         validSubmissions: valid,
         communesSurveyed: communes,
         completionRate: rate,
         status,
-        surveyToken: `pilot_dot-1-2026_p${p.code}`,
+        surveyToken: linkTokens.get(p.code) || "",
       };
     });
 
@@ -170,22 +164,8 @@ export class ProgressMonitoringService {
       };
     });
 
-    // Nếu timeline rỗng, sinh dữ liệu 7 ngày mẫu
-    if (dailyTimeline.length === 0) {
-      const today = new Date();
-      let cum = 0;
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(today);
-        d.setDate(d.getDate() - i);
-        const dayStr = `${(d.getMonth() + 1).toString().padStart(2, "0")}-${d.getDate().toString().padStart(2, "0")}`;
-        const count = [12, 18, 25, 30, 42, 55, 68][6 - i];
-        cum += count;
-        dailyTimeline.push({ date: dayStr, submissions: count, cumulative: cum });
-      }
-    }
-
     const totalSubmissions = responses.length;
-    const totalTarget = provinces.length * TARGET_PER_PROVINCE;
+    const totalTarget = provinces.reduce((sum,p)=>sum+(p.target||TARGET_PER_PROVINCE),0);
     const nationalRate = totalTarget > 0 ? Math.round((totalSubmissions / totalTarget) * 100) : 0;
 
     return {
@@ -203,31 +183,4 @@ export class ProgressMonitoringService {
     };
   }
 
-  /**
-   * Tạo bộ demo responses cho dashboard hiển thị sống động
-   */
-  private static generateDemoResponses(): any[] {
-    const list: any[] = [];
-    const sampleProvinces = ["01", "19", "20", "22", "24", "25", "30", "38"];
-    const now = Date.now();
-
-    for (let i = 0; i < 280; i++) {
-      const pCode = sampleProvinces[i % sampleProvinces.length];
-      const daysAgo = Math.floor(Math.random() * 7);
-      const createdDate = new Date(now - daysAgo * 24 * 3600 * 1000);
-
-      list.push({
-        part1: {
-          provinceCode: pCode,
-          communeCode: `X_${pCode}_0${(i % 5) + 1}`,
-          agencyCode: "UBND",
-          positionCode: "CHU_TICH_UBND",
-        },
-        reviewStatus: i % 15 === 0 ? "PENDING_REVIEW" : i % 30 === 0 ? "EXCLUDED" : "VALID",
-        createdAt: createdDate,
-      });
-    }
-
-    return list;
-  }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -17,14 +17,20 @@ import {
   HelpCircle,
   Users,
   GraduationCap,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { AppLogo } from "@/components/common/AppLogo";
+import { AdminSessionContext, type AdminUser } from "@/components/admin/AdminSession";
+import { canAccessAdmin, resourceForAdminPage } from "@/lib/admin-policy";
+
+const sidebarPreferenceKey = "khaosat-admin-sidebar-collapsed";
 
 interface CurrentUser {
   id: string;
   username: string;
   fullName: string;
-  role: string;
+  role: AdminUser["role"];
   roleLabel: string;
   organization: string;
   assignedProvinceCodes: string[];
@@ -35,33 +41,37 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const mobileMenu = useRef<HTMLDialogElement>(null);
+  const [sessionError, setSessionError] = useState("");
 
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then((res) => {
-        if (!res.ok) {
-          return {
-            success: true,
-            user: {
-              id: "demo",
-              username: "admin",
-              fullName: "Quản trị viên Hệ thống",
-              role: "TECHNICAL_ADMIN",
-              roleLabel: "Quản trị Kỹ thuật",
-              organization: "Kiểm toán nhà nước",
-              assignedProvinceCodes: [],
-            },
-          };
-        }
-        return res.json();
-      })
-      .then((data) => {
-        if (data.success && data.user) {
-          setCurrentUser(data.user);
-        }
-      })
-      .catch(() => {});
+    const controller = new AbortController();
+    fetch("/api/auth/me", { signal: controller.signal, cache: "no-store" }).then(async res => { if (res.status === 401) { router.replace("/login"); return null; } const data = await res.json(); if (!res.ok || !data.success) throw Error(data.error || "Không tải được phiên làm việc."); return data; }).then(data => { if (data?.user) setCurrentUser(data.user); }).catch(error => { if (error.name !== "AbortError") setSessionError(error.message); });
+    return () => controller.abort();
+  }, [router]);
+
+  useEffect(() => {
+    try {
+      setSidebarCollapsed(window.localStorage.getItem(sidebarPreferenceKey) === "true");
+    } catch {
+      // The menu still works when browser storage is unavailable.
+    }
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = () => { if (desktop.matches) mobileMenu.current?.close(); };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
+
+  function toggleSidebar() {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    try {
+      window.localStorage.setItem(sidebarPreferenceKey, String(next));
+    } catch {
+      // Keep the current choice for this session.
+    }
+  }
 
   const handleLogout = async () => {
     try {
@@ -137,18 +147,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     },
   ];
 
-  const userRole = currentUser?.role || "TECHNICAL_ADMIN";
-  const visibleNavItems = navItems.filter((item) => item.roles.includes(userRole));
+  const visibleNavItems = navItems.filter((item) => {
+    const resource = resourceForAdminPage(item.href);
+    if ((currentUser?.role === "LOCAL_COORDINATOR" || currentUser?.role === "SCHOOL_VIEWER") && resource === "guide") return false;
+    return currentUser && resource && canAccessAdmin(currentUser.role, resource);
+  });
+  const resource = resourceForAdminPage(pathname);
+  const allowed = pathname === "/admin" || Boolean(currentUser && resource && canAccessAdmin(currentUser.role, resource));
+  if (!currentUser) return <div className="h-screen flex items-center justify-center p-6"><div role={sessionError ? "alert" : "status"}><p>{sessionError || "Đang kiểm tra phiên làm việc…"}</p>{sessionError && <button className="mt-4 underline" onClick={() => window.location.reload()}>Thử tải lại</button>}</div></div>;
 
   return (
     <div className="h-screen max-h-screen w-screen overflow-hidden civic-ambient-bg flex flex-col lg:flex-row">
       {/* 1. DESKTOP VERTICAL SIDEBAR */}
-      <aside className="hidden lg:flex w-[268px] shrink-0 border-r border-slate-200/80 bg-white/95 backdrop-blur-md h-full flex-col z-30 shadow-[4px_0_24px_-12px_rgba(15,38,68,0.08)]">
+      <aside id="admin-sidebar" className={`hidden h-full shrink-0 flex-col border-r border-slate-200/80 bg-white shadow-[4px_0_24px_-12px_rgba(15,38,68,0.08)] motion-safe:transition-[width] motion-safe:duration-200 lg:flex ${sidebarCollapsed ? "w-[72px]" : "w-[268px]"}`}>
         <AdminSidebar
           pathname={pathname}
           visibleNavItems={visibleNavItems}
           currentUser={currentUser}
           onLogout={handleLogout}
+          collapsed={sidebarCollapsed}
+          onToggle={toggleSidebar}
         />
       </aside>
 
@@ -158,9 +176,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setIsMobileMenuOpen(true)}
+              onClick={() => { mobileMenu.current?.showModal(); setIsMobileMenuOpen(true); }}
               className="p-2.5 rounded-xl text-slate-700 hover:bg-slate-100 border border-slate-200 cursor-pointer transition-colors"
               aria-label="Mở menu điều hướng"
+              aria-controls="admin-mobile-menu"
+              aria-expanded={isMobileMenuOpen}
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -186,29 +206,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </button>
         </div>
 
-        {isMobileMenuOpen && (
-          <div className="fixed inset-0 z-50 flex">
-            <div
-              className="fixed inset-0 bg-slate-900/45 backdrop-blur-xs transition-opacity"
-              onClick={() => setIsMobileMenuOpen(false)}
-            />
-            <div className="relative w-[280px] max-w-[85%] bg-white h-full shadow-2xl z-10 flex flex-col">
-              <AdminSidebar
-                pathname={pathname}
-                visibleNavItems={visibleNavItems}
-                currentUser={currentUser}
-                onLogout={handleLogout}
-                onCloseMobile={() => setIsMobileMenuOpen(false)}
-              />
-            </div>
-          </div>
-        )}
       </div>
+      <dialog id="admin-mobile-menu" ref={mobileMenu} aria-label="Menu điều hướng"
+        onClose={() => setIsMobileMenuOpen(false)}
+        onClick={event => { if (event.target === event.currentTarget) mobileMenu.current?.close(); }}
+        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[280px] max-w-[85vw] border-0 p-0 backdrop:bg-slate-900/45 lg:hidden">
+        <AdminSidebar
+          pathname={pathname}
+          visibleNavItems={visibleNavItems}
+          currentUser={currentUser}
+          onLogout={() => { mobileMenu.current?.close(); void handleLogout(); }}
+          onCloseMobile={() => mobileMenu.current?.close()}
+        />
+      </dialog>
 
       {/* 3. MAIN CONTENT WORKSPACE - FULL HEIGHT, ZERO-PAGE-SCROLL */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <main className="flex-1 min-h-0 h-full w-full overflow-hidden flex flex-col">
-          {children}
+          <AdminSessionContext.Provider value={currentUser}>
+            {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && <div className="shrink-0 px-4 py-2 text-sm bg-amber-50 border-b border-amber-200 text-amber-950"><strong>Dữ liệu minh họa</strong> · {currentUser.role === 'LOCAL_COORDINATOR' ? 'Đơn vị' : currentUser.role === 'SCHOOL_VIEWER' ? 'Trường' : currentUser.roleLabel}</div>}
+            {allowed ? children : <div role="alert" className="p-6 sm:p-10"><h1 className="text-2xl font-semibold">Nội dung ngoài quyền truy cập</h1><p className="mt-3 text-lg text-slate-600">Tài khoản này không được cấp quyền vào chức năng đang chọn.</p><Link className="inline-block mt-5 text-[#12457a] underline" href="/admin/dashboard">Về tổng quan của tôi</Link></div>}
+          </AdminSessionContext.Provider>
         </main>
       </div>
     </div>
@@ -226,6 +244,8 @@ interface AdminSidebarProps {
   currentUser: CurrentUser | null;
   onLogout: () => void;
   onCloseMobile?: () => void;
+  collapsed?: boolean;
+  onToggle?: () => void;
 }
 
 function AdminSidebar({
@@ -234,32 +254,44 @@ function AdminSidebar({
   currentUser,
   onLogout,
   onCloseMobile,
+  collapsed = false,
+  onToggle,
 }: AdminSidebarProps) {
+  const toggleLabel = collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <div className="flex flex-col h-full bg-white/95 overflow-hidden civic-top-accent">
       {/* Brand & Logo Header */}
-      <div className="shrink-0 px-5 pt-5 pb-4 border-b border-slate-100 flex items-center justify-between">
+      <div className={`flex shrink-0 items-center gap-1.5 border-b border-slate-100 ${collapsed ? "flex-col px-2 py-3" : "justify-between px-3 py-4"}`}>
         <Link
           href="/admin/dashboard"
           onClick={onCloseMobile}
-          className="flex items-center gap-3.5 group"
+          className="flex min-w-0 items-center gap-2.5"
+          aria-label="Về tổng quan quản trị"
+          title={collapsed ? "Về tổng quan quản trị" : undefined}
         >
-          <AppLogo size="md" />
-          <div>
-            <div className="text-[16px] font-bold text-[#0f2e54] tracking-[-0.015em] leading-snug">
+          <span className="shrink-0"><AppLogo size="sm" /></span>
+          {!collapsed && <div className="min-w-0">
+            <div className="truncate text-[15px] font-bold leading-snug tracking-tight text-[#0f2e54]">
               Kiểm toán nhà nước
             </div>
             <div className="text-[13.5px] font-medium text-slate-500 mt-0.5">
               Khảo sát cấp xã
             </div>
-          </div>
+          </div>}
         </Link>
 
+        {onToggle && <button type="button" onClick={onToggle}
+          aria-controls="admin-sidebar" aria-expanded={!collapsed} aria-label={toggleLabel} title={toggleLabel}
+          className="grid min-h-10 min-w-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-[#12457a] transition-colors hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-[#12457a]">
+          <ToggleIcon className="size-5" aria-hidden="true" />
+        </button>}
         {onCloseMobile && (
           <button
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            aria-label="Đóng menu điều hướng"
+            className="grid size-11 place-items-center rounded-xl text-slate-600 hover:bg-slate-100"
           >
             <X className="w-5 h-5" />
           </button>
@@ -267,8 +299,8 @@ function AdminSidebar({
       </div>
 
       {/* Navigation Section - CLEAN, UNCLUTTERED 15.5PX ITEMS */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-4">
-        <nav className="space-y-1">
+      <div className={`flex-1 min-h-0 overflow-y-auto py-4 ${collapsed ? "px-2" : "px-3"}`}>
+        <nav className="space-y-1" aria-label="Điều hướng quản trị">
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname.startsWith(item.href);
@@ -277,21 +309,22 @@ function AdminSidebar({
                 key={item.href}
                 href={item.href}
                 onClick={onCloseMobile}
-                className={`relative flex items-center gap-3 h-[44px] px-3.5 rounded-[10px] text-[15.5px] transition-all duration-200 ${
-                  isActive
+                aria-label={item.label}
+                aria-current={isActive ? "page" : undefined}
+                title={collapsed ? item.label : undefined}
+                className={`relative flex h-11 items-center rounded-[10px] text-[15.5px] motion-safe:transition-colors ${collapsed ? "justify-center px-2" : "gap-3 px-3.5"} ${isActive
                     ? "bg-gradient-to-r from-[#eaf2fc] to-[#f3f8ff] text-[#0f3d6e] font-semibold shadow-[inset_0_0_0_1px_rgba(18,69,122,0.14)]"
                     : "text-slate-700 font-medium hover:text-[#0f3d6e] hover:bg-slate-100/75"
-                }`}
+                  }`}
               >
                 {isActive && (
                   <span className="absolute left-0 top-2 bottom-2 w-[3.5px] rounded-r-full bg-[#12457a]" />
                 )}
                 <Icon
-                  className={`w-[19px] h-[19px] shrink-0 transition-colors ${
-                    isActive ? "text-[#12457a]" : "text-slate-400"
-                  }`}
+                  className={`w-[19px] h-[19px] shrink-0 transition-colors ${isActive ? "text-[#12457a]" : "text-slate-400"
+                    }`}
                 />
-                <span className="truncate">{item.label}</span>
+                {!collapsed && <span className="truncate">{item.label}</span>}
               </Link>
             );
           })}
@@ -299,21 +332,24 @@ function AdminSidebar({
       </div>
 
       {/* Clean Minimal Footer User Info & Logout */}
-      <div className="shrink-0 px-5 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-[14.5px] font-semibold text-[#111b27] truncate">
+      <div className={`flex shrink-0 border-t border-slate-100 bg-slate-50/50 py-3 ${collapsed ? "items-center justify-center px-2" : "flex-col gap-2 px-4"}`}>
+        {!collapsed && <div className="min-w-0">
+          <div className="text-[14px] font-semibold leading-snug text-[#111b27]" title={currentUser?.fullName || "Quản trị viên"}>
             {currentUser?.fullName || "Quản trị viên"}
           </div>
-          <div className="text-[13px] text-slate-500 truncate">
+          <div className="text-[12.5px] leading-snug text-slate-500" title={currentUser?.roleLabel || "Quản trị Kỹ thuật"}>
             {currentUser?.roleLabel || "Quản trị Kỹ thuật"}
           </div>
-        </div>
+        </div>}
         <button
           type="button"
           onClick={onLogout}
-          className="shrink-0 text-[14px] font-semibold text-rose-700 hover:text-rose-800 hover:underline px-2 py-1.5 rounded-lg transition-colors cursor-pointer"
+          aria-label="Đăng xuất"
+          title="Đăng xuất"
+          className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg text-[13.5px] font-semibold text-rose-700 transition-colors hover:bg-rose-50 hover:text-rose-800 cursor-pointer ${collapsed ? "p-2" : "w-full border border-rose-200/80 bg-white px-3 py-1.5"}`}
         >
-          Đăng xuất
+          <LogOut className="size-4 shrink-0" aria-hidden="true" />
+          {!collapsed && <span>Đăng xuất</span>}
         </button>
       </div>
     </div>

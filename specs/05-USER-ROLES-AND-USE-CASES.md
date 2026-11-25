@@ -1,3 +1,5 @@
+> **Cập nhật 23/11/2026 — Ưu tiên Spec 18 và ADR-016:** ma trận ba nhóm mới đã được người dùng phê duyệt. Ma trận role bên dưới giữ để đối chiếu lịch sử, không dùng để khôi phục quyền ghi cho tài khoản cũ.
+
 # 05. USER ROLES AND USE CASES — TÁC NHÂN VÀ CA SỬ DỤNG
 
 ## 1. MA TRẬN PHÂN QUYỀN VAI TRÒ (RBAC MATRIX)

@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { AdministrativeUnitsService } from "@/services/administrative-units.service";
@@ -7,6 +8,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ code: string }> }
 ) {
+  const access = await authorizeAdmin(request, "catalog", "DELETE");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
     const allowedRoles = ["TECHNICAL_ADMIN", "SYSTEM_ADMIN", "CONTENT_ADMIN"];
@@ -53,6 +57,9 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ code: string }> }
 ) {
+  const access = await authorizeAdmin(request, "catalog", "PATCH");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
     const allowedRoles = ["TECHNICAL_ADMIN", "SYSTEM_ADMIN", "CONTENT_ADMIN"];

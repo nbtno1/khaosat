@@ -141,26 +141,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-center gap-3 text-[14px] text-slate-500">
-          <span>Đăng nhập nhanh:</span>
-          <button
-            type="button"
-            onClick={() => setPresetUser("cntt_admin", "Admin@123456")}
-            className="text-[#12457a] hover:underline font-semibold cursor-pointer"
-            title="Đăng nhập tài khoản Cục CNTT (Xem Log)"
-          >
-            Cục CNTT
-          </button>
-          <span className="text-slate-300">•</span>
-          <button
-            type="button"
-            onClick={() => setPresetUser("admin", "Admin@123456")}
-            className="text-[#12457a] hover:underline font-semibold cursor-pointer"
-            title="Đăng nhập tài khoản Admin Quản trị"
-          >
-            Admin
-          </button>
-        </div>
+        <div className="mt-5 pt-4 border-t border-slate-100">{process.env.NEXT_PUBLIC_DEMO_MODE==="true"&&<><p className="text-sm text-amber-900 mb-3">Bản trình diễn · Dữ liệu minh họa, tài khoản tạm</p><div className="flex flex-wrap gap-2">{[["demo_cuc","Cục CNTT"],["demo_truong","Trường"],["demo_bacninh","Bắc Ninh"]].map(([name,label])=><button type="button" key={name} onClick={()=>setPresetUser(name,"Demo@2026")} className="px-3 py-2 border rounded-lg text-[#12457a] font-semibold hover:bg-slate-50">{label}</button>)}</div><p className="text-sm text-slate-500 mt-3">Chọn nhóm để điền thông tin, sau đó bấm Đăng nhập.</p></>}</div>
       </div>
 
       <div className="text-center text-[14px] text-slate-500 py-2">

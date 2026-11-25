@@ -148,7 +148,7 @@ export class CampaignLinkService {
    * Lấy danh sách liên kết và thống kê vòng đời
    */
   static async getLinksOverview(baseUrl: string) {
-    await this.ensureCampaignLinks(baseUrl);
+    await connectToDatabase(); // Read-only GET: provisioning is performed by explicit seed/setup.
 
     const [links, submissionStats] = await Promise.all([
       SurveyLink.find().sort({ provinceCode: 1 }).lean(),

@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { UserAdminService } from "@/services/user-admin.service";
@@ -5,6 +6,9 @@ import { CreateUserSchema } from "@/lib/validations/user-admin.schema";
 import { logActionFromRequest } from "@/lib/audit-logger";
 
 export async function GET(req: NextRequest) {
+  const access = await authorizeAdmin(req, "users", "GET");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(req);
     if (!session || (session.role !== "TECHNICAL_ADMIN" && session.role !== "SYSTEM_ADMIN")) {
@@ -42,6 +46,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const access = await authorizeAdmin(req, "users", "POST");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(req);
     if (!session || (session.role !== "TECHNICAL_ADMIN" && session.role !== "SYSTEM_ADMIN")) {

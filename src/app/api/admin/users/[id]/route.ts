@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { UserAdminService } from "@/services/user-admin.service";
@@ -8,6 +9,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const access = await authorizeAdmin(req, "users", "PUT");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(req);
     if (!session || (session.role !== "TECHNICAL_ADMIN" && session.role !== "SYSTEM_ADMIN")) {
@@ -27,6 +31,7 @@ export async function PUT(
       );
     }
 
+    if(id===access.session.userId && ((parsed.data.role && parsed.data.role!=="TECHNICAL_ADMIN") || parsed.data.isActive===false))return NextResponse.json({success:false,error:"Không thể tự thu hồi quyền hoặc vô hiệu hóa tài khoản đang sử dụng."},{status:403});
     const updatedUser = await UserAdminService.updateUser(id, parsed.data);
 
     // Ghi log kiểm toán
@@ -56,6 +61,9 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const access = await authorizeAdmin(req, "users", "DELETE");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(req);
     if (!session || (session.role !== "TECHNICAL_ADMIN" && session.role !== "SYSTEM_ADMIN")) {

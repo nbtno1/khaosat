@@ -1,0 +1,49 @@
+{
+  "originalCollectionsChecked": 12,
+  "originalCollectionDifferences": [
+    {
+      "name": "surveyresponses",
+      "countBefore": 0,
+      "countAfter": 1
+    },
+    {
+      "name": "surveylinks",
+      "countBefore": 45,
+      "countAfter": 45
+    }
+  ],
+  "originalActivity": {
+    "successfulSurveySubmissionInOriginalServerLog": true,
+    "latestSubmittedAt": "2026-11-23T12:41:45.079Z",
+    "linkedRecordLastSubmissionAt": "2026-11-23T12:41:45.197Z",
+    "linkedRecordUpdatedAt": "2026-11-23T12:41:45.199Z",
+    "fixturePrefix": false
+  },
+  "demoDatabase": "khaosat_admin_demo_20261123",
+  "demoResponsesBeforeReseed": 160,
+  "demoResponsesAfterReseed": 160,
+  "demoCollectionsChangedByReseed": [],
+  "demoAccounts": [
+    {
+      "username": "demo_bacninh",
+      "role": "LOCAL_COORDINATOR",
+      "assignedProvinceCodes": [
+        "24"
+      ],
+      "isActive": true
+    },
+    {
+      "username": "demo_cuc",
+      "role": "TECHNICAL_ADMIN",
+      "assignedProvinceCodes": [],
+      "isActive": true
+    },
+    {
+      "username": "demo_truong",
+      "role": "SCHOOL_VIEWER",
+      "assignedProvinceCodes": [],
+      "isActive": true
+    }
+  ],
+  "note": "Original DB snapshots were read-only. Demo re-seed comparison excludes timestamps updatedAt and access logs; no account hashes or token values are published."
+}

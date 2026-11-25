@@ -50,6 +50,7 @@ interface UserStats {
 }
 
 const ROLE_INFO: Record<string, { label: string; color: string; badge: string }> = {
+  SCHOOL_VIEWER:{label:"Trường · Thẩm tra nghi trùng",color:"bg-blue-50 text-blue-800 border-blue-200",badge:"bg-blue-700 text-white"},
   TECHNICAL_ADMIN: {
     label: "Cục Công nghệ thông tin",
     color: "bg-purple-50 text-purple-700 border-purple-200",
@@ -82,44 +83,12 @@ const ROLE_INFO: Record<string, { label: string; color: string; badge: string }>
   },
 };
 
-const PROVINCE_OPTIONS = [
-  { code: "01", name: "Hà Nội" },
-  { code: "02", name: "Hà Giang" },
-  { code: "04", name: "Cao Bằng" },
-  { code: "06", name: "Bắc Kạn" },
-  { code: "08", name: "Tuyên Quang" },
-  { code: "10", name: "Lào Cai" },
-  { code: "11", name: "Điện Biên" },
-  { code: "12", name: "Lai Châu" },
-  { code: "14", name: "Sơn La" },
-  { code: "15", name: "Yên Bái" },
-  { code: "17", name: "Hoà Bình" },
-  { code: "19", name: "Thái Nguyên" },
-  { code: "20", name: "Lạng Sơn" },
-  { code: "22", name: "Quảng Ninh" },
-  { code: "24", name: "Bắc Giang" },
-  { code: "25", name: "Phú Thọ" },
-  { code: "26", name: "Vĩnh Phúc" },
-  { code: "27", name: "Bắc Ninh" },
-  { code: "30", name: "Hải Phòng" },
-  { code: "31", name: "Hải Dương" },
-  { code: "33", name: "Hưng Yên" },
-  { code: "34", name: "Thái Bình" },
-  { code: "35", name: "Hà Nam" },
-  { code: "36", name: "Nam Định" },
-  { code: "37", name: "Ninh Bình" },
-  { code: "38", name: "Thanh Hóa" },
-  { code: "40", name: "Nghệ An" },
-  { code: "42", name: "Hà Tĩnh" },
-  { code: "44", name: "Quảng Bình" },
-  { code: "45", name: "Quảng Trị" },
-  { code: "46", name: "Thừa Thiên Huế" },
-  { code: "48", name: "Đà Nẵng" },
-  { code: "49", name: "Quảng Nam" },
-  { code: "51", name: "Quảng Ngãi" },
-];
+
 
 export default function UsersAdminPage() {
+ const [PROVINCE_OPTIONS,setProvinceOptions]=useState<Array<{code:string;name:string}>>([]);
+ useEffect(()=>{const c=new AbortController();fetch("/api/admin/catalog",{signal:c.signal}).then(r=>r.json()).then(j=>{if(j.success)setProvinceOptions(j.data);}).catch(()=>{});return()=>c.abort();},[]);
+
   const [users, setUsers] = useState<UserItem[]>([]);
   const [stats, setStats] = useState<UserStats>({
     totalUsers: 0,
@@ -439,11 +408,8 @@ export default function UsersAdminPage() {
               className="text-[15px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
             >
               <option value="ALL">Tất cả vai trò</option>
-              <option value="TECHNICAL_ADMIN">Cục CNTT</option>
-              <option value="SYSTEM_ADMIN">Quản trị viên HT</option>
-              <option value="CONTENT_ADMIN">Quản trị Nội dung</option>
-              <option value="REVIEWER">Thẩm tra viên</option>
-              <option value="PROGRESS_MONITOR">Giám sát Tiến độ</option>
+              <option value="SCHOOL_VIEWER">Trường · Thẩm tra nghi trùng</option>
+<option value="TECHNICAL_ADMIN">Cục CNTT</option>
               <option value="LOCAL_COORDINATOR">Đầu mối Địa phương</option>
             </select>
 
@@ -461,18 +427,18 @@ export default function UsersAdminPage() {
       </div>
 
       {/* 4. MAIN DATA TABLE (SCROLLS INTERNALLY) */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-6">
-        <div className="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-hidden">
-          <table className="w-full text-left border-collapse text-[15px]">
+      <div className="flex-1 min-h-0 overflow-y-auto p-5">
+        <div className="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-x-auto">
+          <table className="w-full text-left border-collapse text-[14.5px]">
             <thead className="bg-slate-50/90 border-b border-slate-200 sticky top-0 z-10">
               <tr>
-                <th className="py-3 px-4 font-semibold text-slate-600">Tài khoản & Người dùng</th>
-                <th className="py-3 px-4 font-semibold text-slate-600">Vai trò RBAC</th>
-                <th className="py-3 px-4 font-semibold text-slate-600">Cơ quan / Đơn vị</th>
-                <th className="py-3 px-4 font-semibold text-slate-600">Địa bàn phụ trách</th>
-                <th className="py-3 px-4 font-semibold text-slate-600 text-center">Trạng thái</th>
-                <th className="py-3 px-4 font-semibold text-slate-600">Đăng nhập cuối</th>
-                <th className="py-3 px-4 font-semibold text-slate-600 text-right">Tác vụ</th>
+                <th className="py-3 px-3 font-semibold text-slate-600">Tài khoản & Người dùng</th>
+                <th className="py-3 px-3 font-semibold text-slate-600 whitespace-nowrap">Vai trò RBAC</th>
+                <th className="py-3 px-3 font-semibold text-slate-600 min-w-[175px]">Cơ quan / Đơn vị</th>
+                <th className="py-3 px-3 font-semibold text-slate-600 whitespace-nowrap">Địa bàn</th>
+                <th className="py-3 px-3 font-semibold text-slate-600 text-center whitespace-nowrap">Trạng thái</th>
+                <th className="py-3 px-3 font-semibold text-slate-600 whitespace-nowrap">Đăng nhập cuối</th>
+                <th className="py-3 px-3 font-semibold text-slate-600 text-right whitespace-nowrap">Tác vụ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -525,23 +491,23 @@ export default function UsersAdminPage() {
                         </div>
                       </td>
 
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[14px] font-medium border ${roleMeta.color}`}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[13.5px] font-semibold border whitespace-nowrap ${roleMeta.color}`}
                         >
-                          <Shield className="w-3 h-3" />
+                          <Shield className="w-3.5 h-3.5 shrink-0" />
                           {roleMeta.label}
                         </span>
                       </td>
 
-                      <td className="py-3 px-4 text-slate-700">
-                        <div className="flex items-center gap-1.5">
-                          <Building className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>{u.organization}</span>
+                      <td className="py-3 px-3 text-slate-700 min-w-[175px]">
+                        <div className="flex items-start gap-1.5">
+                          <Building className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-1" />
+                          <span className="leading-snug">{u.organization}</span>
                         </div>
                       </td>
 
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         {u.assignedProvinceCodes && u.assignedProvinceCodes.length > 0 ? (
                           <div className="flex flex-wrap gap-1 max-w-[200px]">
                             {u.assignedProvinceCodes.slice(0, 3).map((code) => {
@@ -764,11 +730,8 @@ export default function UsersAdminPage() {
                     className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
                   >
                     <option value="LOCAL_COORDINATOR">Đầu mối Địa phương</option>
-                    <option value="REVIEWER">Thẩm tra viên (Rà soát)</option>
-                    <option value="PROGRESS_MONITOR">Giám sát Tiến độ</option>
-                    <option value="CONTENT_ADMIN">Quản trị Nội dung</option>
-                    <option value="SYSTEM_ADMIN">Quản trị viên Hệ thống (Admin)</option>
-                    <option value="TECHNICAL_ADMIN">Cục Công nghệ thông tin</option>
+                    <option value="SCHOOL_VIEWER">Trường · Thẩm tra nghi trùng</option>
+<option value="TECHNICAL_ADMIN">Cục Công nghệ thông tin</option>
                   </select>
                 </div>
               </div>
@@ -903,11 +866,8 @@ export default function UsersAdminPage() {
                     className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer disabled:bg-slate-100"
                   >
                     <option value="LOCAL_COORDINATOR">Đầu mối Địa phương</option>
-                    <option value="REVIEWER">Thẩm tra viên (Rà soát)</option>
-                    <option value="PROGRESS_MONITOR">Giám sát Tiến độ</option>
-                    <option value="CONTENT_ADMIN">Quản trị Nội dung</option>
-                    <option value="SYSTEM_ADMIN">Quản trị viên Hệ thống (Admin)</option>
-                    <option value="TECHNICAL_ADMIN">Cục Công nghệ thông tin</option>
+                    <option value="SCHOOL_VIEWER">Trường · Thẩm tra nghi trùng</option>
+<option value="TECHNICAL_ADMIN">Cục Công nghệ thông tin</option>
                   </select>
                 </div>
               </div>

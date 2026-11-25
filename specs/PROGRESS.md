@@ -79,3 +79,48 @@ Báo cáo trạng thái dự án thời gian thực theo phương pháp Spec-Dri
 Đã rà soát ba commit UI kết thúc ở `a84883a`, sửa lỗi màn hình nhỏ, cuộn nội bộ, font, label/focus và số thứ tự hiển thị. Typecheck, lint, build và 12 bộ kiểm thử đều exit 0; 54 kiểm tra trình duyệt và 18 kiểm tra bố cục qua. CRUD kiểm tra trên MongoDB riêng. Không đổi backend/dữ liệu; giữ nguyên WIP ở worktree gốc.
 
 Bằng chứng: [UI-MERGE-2026-11-19](reviews/UI-MERGE-2026-11-19.md). Hình thức bàn giao: merge commit giữ lịch sử trên main; push thường và đối chiếu SHA remote. Không triển khai hoặc seed database.
+
+
+## ADM-DEMO-2026-11-23 — Demo quản trị ba nhóm
+- TASK-026 đã nghiệm thu demo local trên nhánh feat/admin-three-groups-demo từ main 64cb1b9.
+- Đã có 3 tài khoản DB riêng, 160 phiếu minh họa, 10/4/3 menu; guard cho mọi phương thức API Admin, scope/suppression server, phiên được thu hồi khi đổi tài khoản.
+- 13 bộ kiểm thử nghiệp vụ đã PASS sau sửa đóng kết nối MongoDB trong test; typecheck/lint PASS với 9 warning cũ. Build đã chạy tại cổng 3001. 237 kiểm tra trình duyệt/API và 26 kiểm tra vận hành đạt. Các tệp bằng chứng nằm tại docs/evidence/admin-demo/.
+- Hướng dẫn: docs/HUONG-DAN-DEMO-QUAN-TRI-2026-11-23.md. Không thay source WIP/database gốc; không merge/push main.
+
+## TASK-027 — Giao diện Trường/Đơn vị và giải thích nghi trùng
+
+- Demo local cổng 3001 cập nhật Trường 6 mục, Đơn vị 2 mục chính, trình bày số liệu cùng hệ giao diện Cục. B3 ưu tiên chỉ số chính, điện thoại dùng thẻ mở rộng.
+- Đợt khảo sát và nghi trùng của Trường là hai bề mặt đọc riêng. Màn Cục hiện phiếu nộp trước trong cùng đợt và yêu cầu căn cứ cho cả tính và loại phiếu.
+- 69 kiểm tra trình duyệt/API đạt ở 320×568, 390×844, 768×900 và 1440×900, 0 lỗi JavaScript. Hướng dẫn: docs/HUONG-DAN-RA-SOAT-NGHI-TRUNG-DEMO.md.
+
+## TASK-028 — Trường chốt nghi trùng
+
+- Cập nhật demo 3001 theo Spec 20. Trường chốt từng phiếu; Cục sửa và đọc lịch sử. Hai nhóm phiếu tổng hợp được thêm riêng vào DB demo để xem lịch sử và thực hành.
+- 20 kiểm tra trình duyệt/API đạt. Typecheck, lint, build, 236 kiểm tra phân quyền, 8 kiểm tra nghi trùng và ca tích hợp có cạnh tranh cập nhật đều đạt.
+
+## TASK-029 — UI dùng chung cho Cục, Trường và Đơn vị
+
+- Hoàn thành Spec 21 trên nhánh demo. Cục và Trường dùng chung sáu màn hình, Đơn vị dùng chung hai màn hình theo địa bàn. Dữ liệu khảo sát hiện có được giữ nguyên.
+- Bản build chạy cổng 3001. Đã đối chiếu menu và màn hình bằng ba tài khoản, kiểm tra phạm vi API và các bảng B1–B6. Có 53 kiểm tra trình duyệt/API đạt, 0 lỗi JavaScript. Kiểm tra responsive Phân tích đạt ở 320, 390, 768, 1366 và 1440 px.
+- Tiếp tục quản lý cơ chế cấp tài khoản chính thức và các hạng mục ngoài phạm vi demo trong backlog hiện tại.
+
+
+## TASK-030 — Phân tích dùng chung và chuẩn bị demo họp
+
+- Hoàn thành Spec 22 trên nhánh demo. B1 mặc định, B2 giữ mã nhóm, B3 mở chi tiết theo dòng, B4 ưu tiên sáu tháng, B5 có phân loại và mẫu số, B6 có biểu đồ năm hình thức.
+- Cục xem nội bộ hoặc bản đã bảo vệ trên cùng trang. Trường và Đơn vị nhận số liệu đã bảo vệ tại máy chủ. Demo giữ dữ liệu hiện có và chạy cổng 3001.
+- File bàn giao `docs/GIOI-THIEU-QUAN-TRI-DEMO.html` đã kiểm tra năm ảnh nhúng, mục lục, bố cục 390 px và tạo bản in A4. Có 63 kiểm tra trình duyệt/API/tệp họp đạt, 0 lỗi JavaScript.
+- Tỷ lệ phản hồi tại B6 chờ xác định mẫu số. Tài khoản đăng nhập chính thức và các hạng mục ngoài demo giữ trong backlog hiện tại.
+
+
+## TASK-031 — Phân tích dễ đọc và thanh điều hướng thu gọn
+
+- Đã cập nhật màu theo ý nghĩa của số liệu, thanh bên mở rộng hoặc thu gọn theo lựa chọn đã lưu, và hộp Cách đọc số liệu. Giữ dữ liệu và ma trận quyền.
+- Demo cổng 3001. Đã kiểm tra Cục, Trường, Bắc Ninh, chú giải, điều hướng khi thu gọn, ghi nhớ khi tải lại, Escape trên điện thoại và file giới thiệu cập nhật. 89 kiểm tra đạt, 0 lỗi JavaScript.
+
+
+## TASK-032 — Một báo cáo trong demo
+
+- Demo cổng 3001 hiển thị một báo cáo tổng hợp cho Cục, Trường và Đơn vị. Kiểm tra ba tài khoản cho cùng số liệu ở Bắc Ninh, có số đếm 1–4. Kiểm tra 403 ngoài địa bàn và ngoài quyền xuất đạt.
+- File giới thiệu, ảnh và chú giải đồng bộ với demo. Prompt Antigravity có tên đầu ra và cấu trúc file bàn giao. 96 kiểm tra trình duyệt/API/tệp đạt, 0 lỗi JavaScript.
+- Ngoại lệ hiển thị số đếm nhỏ chỉ có hiệu lực với cấu hình dữ liệu minh họa được nhận diện bởi launcher.

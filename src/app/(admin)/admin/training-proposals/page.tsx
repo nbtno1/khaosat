@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useProgressiveItems } from "@/hooks/useProgressiveItems";
+import { useAdminSession } from "@/components/admin/AdminSession";
 import {
   GraduationCap,
   Sparkles,
@@ -27,50 +29,21 @@ import {
   Trash2,
 } from "lucide-react";
 
-const PROVINCE_OPTIONS = [
-  { code: "ALL", name: "Toàn quốc (Tổng hợp chung)" },
-  { code: "01", name: "Thành phố Hà Nội" },
-  { code: "02", name: "Tỉnh Hà Giang" },
-  { code: "04", name: "Tỉnh Cao Bằng" },
-  { code: "06", name: "Tỉnh Bắc Kạn" },
-  { code: "08", name: "Tỉnh Tuyên Quang" },
-  { code: "10", name: "Tỉnh Lào Cai" },
-  { code: "11", name: "Tỉnh Điện Biên" },
-  { code: "12", name: "Tỉnh Lai Châu" },
-  { code: "14", name: "Tỉnh Sơn La" },
-  { code: "15", name: "Tỉnh Yên Bái" },
-  { code: "17", name: "Tỉnh Hoà Bình" },
-  { code: "19", name: "Tỉnh Thái Nguyên" },
-  { code: "20", name: "Tỉnh Lạng Sơn" },
-  { code: "22", name: "Tỉnh Quảng Ninh" },
-  { code: "24", name: "Tỉnh Bắc Giang" },
-  { code: "25", name: "Tỉnh Phú Thọ" },
-  { code: "26", name: "Tỉnh Vĩnh Phúc" },
-  { code: "27", name: "Tỉnh Bắc Ninh" },
-  { code: "30", name: "Thành phố Hải Phòng" },
-  { code: "31", name: "Tỉnh Hải Dương" },
-  { code: "33", name: "Tỉnh Hưng Yên" },
-  { code: "34", name: "Tỉnh Thái Bình" },
-  { code: "35", name: "Tỉnh Hà Nam" },
-  { code: "36", name: "Tỉnh Nam Định" },
-  { code: "37", name: "Tỉnh Ninh Bình" },
-  { code: "38", name: "Tỉnh Thanh Hóa" },
-  { code: "40", name: "Tỉnh Nghệ An" },
-  { code: "42", name: "Tỉnh Hà Tĩnh" },
-  { code: "44", name: "Tỉnh Quảng Bình" },
-  { code: "45", name: "Tỉnh Quảng Trị" },
-  { code: "46", name: "Tỉnh Thừa Thiên Huế" },
-  { code: "48", name: "Thành phố Đà Nẵng" },
-  { code: "49", name: "Tỉnh Quảng Nam" },
-  { code: "51", name: "Tỉnh Quảng Ngãi" },
-];
+
 
 export default function TrainingProposalsPage() {
+  const canManage = useAdminSession().role === "TECHNICAL_ADMIN";
+  const [PROVINCE_OPTIONS, setProvinceOptions] = useState<Array<{ code: string; name: string }>>([{ code: "ALL", name: "Toàn hệ thống" }]);
+  useEffect(() => { const c = new AbortController(); fetch("/api/admin/catalog", { signal: c.signal }).then(r => r.json()).then(j => { if (j.success) setProvinceOptions([{ code: "ALL", name: "Toàn hệ thống" }, ...j.data]); }).catch(() => { }); return () => c.abort(); }, []);
+
   const [activeTab, setActiveTab] = useState<"LIST" | "EDITOR">("LIST");
   const [proposals, setProposals] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [selectedProvince, setSelectedProvince] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const content = useRef<HTMLDivElement>(null);
   const [actionSuccess, setActionSuccess] = useState("");
 
   // Editor Proposal State
@@ -81,11 +54,11 @@ export default function TrainingProposalsPage() {
       setLoading(true);
       const res = await fetch("/api/admin/training-proposals");
       const data = await res.json();
-      if (data.success) {
-        setProposals(data.data || []);
-      }
+      if (!res.ok || !data.success) throw new Error("Chưa tải được danh sách đề xuất.");
+      setProposals(data.data || []);
+      setLoadError("");
     } catch {
-      // Ignored
+      setLoadError("Chưa tải được danh sách đề xuất. Hãy thử làm mới.");
     } finally {
       setLoading(false);
     }
@@ -96,6 +69,7 @@ export default function TrainingProposalsPage() {
   }, []);
 
   const handleGenerateDraft = async (provCode?: string) => {
+    if (!canManage) return;
     const code = provCode || selectedProvince;
     const provObj = PROVINCE_OPTIONS.find((p) => p.code === code);
     const provName = provObj ? provObj.name : "Toàn quốc";
@@ -125,6 +99,7 @@ export default function TrainingProposalsPage() {
   };
 
   const handleSaveProposal = async () => {
+    if (!canManage) return;
     if (!currentProposal) return;
     try {
       const isExisting = Boolean(currentProposal._id);
@@ -154,6 +129,7 @@ export default function TrainingProposalsPage() {
   };
 
   const handleApproveProposal = async () => {
+    if (!canManage) return;
     if (!currentProposal?._id) {
       alert("Vui lòng lưu bản nháp trước khi duyệt.");
       return;
@@ -178,6 +154,7 @@ export default function TrainingProposalsPage() {
   };
 
   const handleDeleteProposal = async (id: string, e: React.MouseEvent) => {
+    if (!canManage) return;
     e.stopPropagation();
     if (!confirm("Bạn có chắc chắn muốn xóa bản đề xuất này?")) return;
     try {
@@ -195,6 +172,15 @@ export default function TrainingProposalsPage() {
     }
   };
 
+  const normalizedSearch = search.trim().toLocaleLowerCase("vi-VN");
+  const filtered = proposals.filter(item =>
+    (selectedProvince === "ALL" || item.provinceCode === selectedProvince) &&
+    [item.title, item.provinceName, item.campaignCode].join(" ").toLocaleLowerCase("vi-VN").includes(normalizedSearch),
+  );
+  const { visibleItems } = useProgressiveItems(filtered, { initialCount: 10, step: 16, interval: 16, resetKey: selectedProvince + search });
+
+  useEffect(() => { content.current?.scrollTo({ top: 0 }); }, [activeTab, currentProposal?._id]);
+
   const handlePrint = () => {
     window.print();
   };
@@ -207,10 +193,12 @@ export default function TrainingProposalsPage() {
           <div>
             <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
               <GraduationCap className="w-6 h-6 text-blue-600" />
-              Lập & Quản lý Bản Đề xuất Đào tạo cho Địa phương
+              {canManage ? "Lập & Quản lý Bản Đề xuất Đào tạo cho Địa phương" : "Bản Đề xuất Đào tạo đã duyệt"}
             </h1>
             <p className="text-[15px] text-slate-500 mt-1">
-              Quy chuẩn 12 Mục tiêu chí theo Thuyết minh Phần V Mục 3 (Căn cứ số liệu 6 bảng, khoảng thiếu hụt và ma trận chuẩn)
+              {canManage
+                ? "Quy chuẩn 12 Mục tiêu chí theo Thuyết minh Phần V Mục 3 (Căn cứ số liệu 6 bảng, khoảng thiếu hụt và ma trận chuẩn)"
+                : "Xem văn bản đề xuất 12 mục chuẩn đã được phê duyệt theo địa bàn."}
             </p>
           </div>
 
@@ -223,17 +211,18 @@ export default function TrainingProposalsPage() {
               Làm mới
             </button>
 
-            <button
+            {canManage && <button
               onClick={() => handleGenerateDraft()}
               disabled={generating}
               className="inline-flex items-center gap-2 px-4 py-2 text-[15px] font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-lg transition-colors shadow-xs cursor-pointer"
             >
               <Sparkles className={`w-4 h-4 ${generating ? "animate-spin" : ""}`} />
               {generating ? "Đang trích xuất 6 bảng..." : "Tự động sinh Đề xuất Mới"}
-            </button>
+            </button>}
           </div>
         </div>
 
+        {loadError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-rose-900">{loadError}</p>}
         {/* Success Alert Banner */}
         {actionSuccess && (
           <div className="mt-3 p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center gap-2 text-[15px] text-emerald-800 animate-in fade-in">
@@ -247,24 +236,24 @@ export default function TrainingProposalsPage() {
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
             <button
               onClick={() => setActiveTab("LIST")}
-              className={`px-3 py-1.5 text-[15px] font-semibold rounded-md transition-all cursor-pointer ${
-                activeTab === "LIST"
+              className={`px-3 py-1.5 text-[15px] font-semibold rounded-md transition-all cursor-pointer ${activeTab === "LIST"
                   ? "bg-white text-blue-600 shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
-              Danh sách Đề xuất ({proposals.length})
+              Danh sách Đề xuất ({filtered.length})
             </button>
             <button
               onClick={() => {
-                if (!currentProposal) handleGenerateDraft();
-                else setActiveTab("EDITOR");
+                if (!currentProposal && canManage) handleGenerateDraft();
+                else if (currentProposal) setActiveTab("EDITOR");
               }}
-              className={`px-3 py-1.5 text-[15px] font-semibold rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
-                activeTab === "EDITOR"
+              disabled={!canManage && !currentProposal}
+              aria-disabled={!canManage && !currentProposal}
+              className={`px-3 py-1.5 text-[15px] font-semibold rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === "EDITOR"
                   ? "bg-white text-blue-600 shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
               <span>Văn bản 12 Mục Chuẩn</span>
               {currentProposal && (
@@ -273,16 +262,22 @@ export default function TrainingProposalsPage() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {activeTab === "LIST" && <label className="relative min-w-0 flex-1 sm:w-52">
+              <Search className="absolute left-2.5 top-2.5 size-4 text-slate-500" aria-hidden="true" />
+              <input aria-label="Tìm đề xuất" placeholder="Tìm đề xuất" value={search} onChange={event => setSearch(event.target.value)} className="w-full min-h-9 rounded-lg border border-slate-300 bg-white pl-8 pr-2 text-[15px]" />
+            </label>}
             <span className="text-[15px] text-slate-500 font-medium flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-slate-400" />
               Địa bàn:
             </span>
             <select
+              aria-label="Địa bàn đề xuất"
+              disabled={activeTab === "EDITOR" && !canManage}
               value={selectedProvince}
               onChange={(e) => {
                 setSelectedProvince(e.target.value);
-                if (activeTab === "EDITOR") {
+                if (activeTab === "EDITOR" && canManage) {
                   handleGenerateDraft(e.target.value);
                 }
               }}
@@ -299,11 +294,11 @@ export default function TrainingProposalsPage() {
       </div>
 
       {/* 2. MAIN CONTENT (SCROLLS INTERNALLY) */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-6">
+      <div ref={content} className="flex-1 min-h-0 overflow-auto p-4 sm:p-6">
         {activeTab === "LIST" ? (
           /* TAB 1: DANH SÁCH ĐỀ XUẤT ĐÃ LẬP */
-          <div className="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-hidden">
-            <table className="w-full text-left border-collapse text-[15px]">
+          <div className="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left border-collapse text-[15px]">
               <thead className="bg-slate-50/90 border-b border-slate-200 sticky top-0 z-10">
                 <tr>
                   <th className="py-3 px-4 font-semibold text-slate-600">Địa bàn / Tiêu đề Bản Đề xuất</th>
@@ -322,14 +317,14 @@ export default function TrainingProposalsPage() {
                       Đang nạp danh sách đề xuất...
                     </td>
                   </tr>
-                ) : proposals.length === 0 ? (
+                ) : filtered.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-slate-400">
-                      Chưa có Bản đề xuất đào tạo nào được lưu. Bấm &quot;Tự động sinh Đề xuất Mới&quot; để tạo ngay.
+                      {proposals.length ? "Không có đề xuất phù hợp với bộ lọc." : canManage ? "Chưa có bản đề xuất. Chọn Tự động sinh Đề xuất Mới để bắt đầu." : "Chưa có bản đề xuất đã duyệt."}
                     </td>
                   </tr>
                 ) : (
-                  proposals.map((item) => (
+                  visibleItems.map((item) => (
                     <tr
                       key={item._id}
                       onClick={() => {
@@ -372,16 +367,14 @@ export default function TrainingProposalsPage() {
 
                       <td className="py-3.5 px-4 text-center">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[14px] font-medium border ${
-                            item.status === "APPROVED"
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[14px] font-medium border ${item.status === "APPROVED"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : "bg-slate-100 text-slate-700 border-slate-200"
-                          }`}
+                            }`}
                         >
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              item.status === "APPROVED" ? "bg-emerald-500" : "bg-slate-500"
-                            }`}
+                            className={`w-1.5 h-1.5 rounded-full ${item.status === "APPROVED" ? "bg-emerald-500" : "bg-slate-500"
+                              }`}
                           />
                           {item.status === "APPROVED" ? "Đã duyệt" : "Bản thảo (Draft)"}
                         </span>
@@ -397,15 +390,15 @@ export default function TrainingProposalsPage() {
                             }}
                             className="px-2.5 py-1 text-[15px] font-semibold text-blue-600 hover:bg-blue-50 rounded transition-colors"
                           >
-                            Xem & Sửa
+                            {canManage ? "Xem & Sửa" : "Xem chi tiết"}
                           </button>
-                          <button
+                          {canManage && <button
                             onClick={(e) => handleDeleteProposal(item._id, e)}
                             className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
                             title="Xóa đề xuất"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          </button>}
                         </div>
                       </td>
                     </tr>
@@ -422,17 +415,16 @@ export default function TrainingProposalsPage() {
               <div className="flex items-center gap-2">
                 <span className="text-[15px] font-semibold text-slate-700">Trạng thái văn bản:</span>
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[14px] font-bold border ${
-                    currentProposal?.status === "APPROVED"
+                  className={`px-2.5 py-0.5 rounded-full text-[14px] font-bold border ${currentProposal?.status === "APPROVED"
                       ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                       : "bg-amber-50 text-amber-700 border-amber-200"
-                  }`}
+                    }`}
                 >
                   {currentProposal?.status === "APPROVED" ? "ĐÃ PHÊ DUYỆT" : "BẢN THẢO (DRAFT)"}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              {canManage && <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handlePrint}
@@ -461,7 +453,7 @@ export default function TrainingProposalsPage() {
                     Ký duyệt Đề xuất
                   </button>
                 )}
-              </div>
+              </div>}
             </div>
 
             {/* FORM / DOCUMENT 12 MỤC TIÊU CHUẨN */}
@@ -573,6 +565,7 @@ export default function TrainingProposalsPage() {
                       4. Lý do lựa chọn chuyên đề
                     </h4>
                     <textarea
+                      readOnly={!canManage}
                       rows={3}
                       value={currentProposal.item4_selectionReasons}
                       onChange={(e) =>
@@ -588,6 +581,7 @@ export default function TrainingProposalsPage() {
                       5. Khoảng thiếu hụt theo tự đánh giá so với Ma trận chuẩn (Bảng B3)
                     </h4>
                     <textarea
+                      readOnly={!canManage}
                       rows={3}
                       value={currentProposal.item5_capacityGapAnalysis}
                       onChange={(e) =>
@@ -618,6 +612,7 @@ export default function TrainingProposalsPage() {
                       7. Thời lượng và Thời gian tổ chức đề xuất
                     </h4>
                     <input
+                      readOnly={!canManage}
                       type="text"
                       value={currentProposal.item7_timingAndDuration}
                       onChange={(e) =>
@@ -633,6 +628,7 @@ export default function TrainingProposalsPage() {
                       8. Phương án bồi dưỡng cho nhóm cán bộ &quot;Chưa có dịp thực hiện&quot;
                     </h4>
                     <textarea
+                      readOnly={!canManage}
                       rows={2}
                       value={currentProposal.item8_noChanceModule}
                       onChange={(e) =>
@@ -648,6 +644,7 @@ export default function TrainingProposalsPage() {
                       9. Phương án xử lý nhóm đối tượng nhỏ (Dưới 5 người)
                     </h4>
                     <textarea
+                      readOnly={!canManage}
                       rows={2}
                       value={currentProposal.item9_smallGroupStrategy}
                       onChange={(e) =>
@@ -663,6 +660,7 @@ export default function TrainingProposalsPage() {
                       10. Kiến nghị ngoài đào tạo (Cơ chế, văn bản, công cụ - từ Bảng B5)
                     </h4>
                     <textarea
+                      readOnly={!canManage}
                       rows={3}
                       value={currentProposal.item10_institutionalRecommendations}
                       onChange={(e) =>

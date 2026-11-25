@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
 export type UserRole =
+  | "SCHOOL_VIEWER"
   | "TECHNICAL_ADMIN"     // Cục Công nghệ thông tin - KTNN (Toàn quyền + Log hệ thống)
   | "SYSTEM_ADMIN"        // Quản trị viên Hệ thống (Admin nghiệp vụ - Toàn quyền, không xem Log)
   | "CONTENT_ADMIN"       // Quản trị Nội dung
@@ -17,6 +18,7 @@ export interface IUser extends Document {
   role: UserRole;
   assignedProvinceCodes: string[];
   isActive: boolean;
+  sessionVersion: number;
   failedLoginAttempts: number;
   lockedUntil: Date | null;
   lastLoginAt: Date | null;
@@ -35,6 +37,7 @@ const UserSchema = new Schema<IUser>(
       type: String,
       enum: [
         "TECHNICAL_ADMIN",
+        "SCHOOL_VIEWER",
         "SYSTEM_ADMIN",
         "CONTENT_ADMIN",
         "REVIEWER",
@@ -44,6 +47,7 @@ const UserSchema = new Schema<IUser>(
       required: true,
     },
     assignedProvinceCodes: { type: [String], default: [] },
+    sessionVersion: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
     failedLoginAttempts: { type: Number, default: 0 },
     lockedUntil: { type: Date, default: null },

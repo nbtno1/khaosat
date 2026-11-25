@@ -1,0 +1,262 @@
+[
+  {
+    "file": "src/app/api/admin/administrative-units/communes/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/administrative-units/communes/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/administrative-units/communes/[code]/route.ts",
+    "method": "DELETE",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/administrative-units/communes/[code]/route.ts",
+    "method": "PATCH",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/administrative-units/export/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/administrative-units/provinces/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/administrative-units/provinces/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/administrative-units/provinces/[code]/status/route.ts",
+    "method": "PATCH",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/administrative-units/stats/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/administrative-units/sync/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/analytics/tables/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/audit-logs/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/audit-logs/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/campaigns/links/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/campaigns/links/[token]/rotate/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/campaigns/links/[token]/status/route.ts",
+    "method": "PATCH",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/campaigns/qr-zip/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/catalog/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/export/excel/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/export/raw-data/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/guide/sections/[key]/route.ts",
+    "method": "PATCH",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/progress/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/difficulties/route.ts",
+    "method": "PUT",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/learning-formats/route.ts",
+    "method": "PUT",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/roles/route.ts",
+    "method": "PUT",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/route.ts",
+    "method": "PUT",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/sections/route.ts",
+    "method": "PUT",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/workgroups/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/workgroups/route.ts",
+    "method": "PUT",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/workgroups/route.ts",
+    "method": "DELETE",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/workgroups/[id]/topics/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/workgroups/[id]/topics/route.ts",
+    "method": "PUT",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/schema/[version]/workgroups/[id]/topics/route.ts",
+    "method": "DELETE",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/versions/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/questions/versions/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/reviews/duplicates/resolve-group/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/reviews/duplicates/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/reviews/duplicates/[id]/decision/route.ts",
+    "method": "PATCH",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/training-proposals/generate/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/training-proposals/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/training-proposals/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/training-proposals/[id]/approve/route.ts",
+    "method": "PATCH",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/training-proposals/[id]/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/training-proposals/[id]/route.ts",
+    "method": "PUT",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/training-proposals/[id]/route.ts",
+    "method": "DELETE",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/users/route.ts",
+    "method": "GET",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/users/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/reset-password/route.ts",
+    "method": "POST",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/route.ts",
+    "method": "PUT",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/route.ts",
+    "method": "DELETE",
+    "guarded": true
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/status/route.ts",
+    "method": "PATCH",
+    "guarded": true
+  }
+]

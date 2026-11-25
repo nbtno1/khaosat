@@ -1,0 +1,23 @@
+{
+  "statuses": [
+    {
+      "port": 3000,
+      "status": 200
+    },
+    {
+      "port": 3001,
+      "status": 200
+    }
+  ],
+  "browserAndApiChecks": 237,
+  "operationalChecks": 26,
+  "unitAssertions": 191,
+  "suites": 13,
+  "apiMethods": 52,
+  "build": "PASS",
+  "typecheck": "PASS",
+  "lint": {
+    "status": "PASS",
+    "existingWarnings": 9
+  }
+}

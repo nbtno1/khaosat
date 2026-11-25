@@ -4,6 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "demo:dev": "node scripts/admin-demo.cjs dev",
+    "demo:build": "node scripts/admin-demo.cjs build",
+    "demo:start": "node scripts/admin-demo.cjs start",
+    "demo:seed": "node scripts/admin-demo.cjs seed",
+    "test:admin-demo": "tsx tests/services/admin-demo.test.ts",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

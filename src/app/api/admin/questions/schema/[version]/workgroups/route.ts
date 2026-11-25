@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { SurveyQuestionsAdminService } from "@/services/survey-questions-admin.service";
@@ -7,6 +8,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ version: string }> }
 ) {
+  const access = await authorizeAdmin(request, "questions", "POST");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
     if (session && session.role !== "TECHNICAL_ADMIN" && session.role !== "CONTENT_ADMIN") {
@@ -43,6 +47,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ version: string }> }
 ) {
+  const access = await authorizeAdmin(request, "questions", "PUT");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
     if (session && session.role !== "TECHNICAL_ADMIN" && session.role !== "CONTENT_ADMIN") {
@@ -84,6 +91,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ version: string }> }
 ) {
+  const access = await authorizeAdmin(request, "questions", "DELETE");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
     if (session && session.role !== "TECHNICAL_ADMIN" && session.role !== "CONTENT_ADMIN") {

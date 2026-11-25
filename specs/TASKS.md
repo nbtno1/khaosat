@@ -516,3 +516,53 @@ Toàn bộ quá trình phát triển được phân rã thành các nhiệm vụ
 - **Acceptance Criteria:** Giữ lịch sử Git và WIP gốc; không đổi dữ liệu; typecheck/lint/build exit 0; 12 bộ test exit 0; 54 kiểm tra trình duyệt và 18 kiểm tra bố cục qua.
 - **Bằng chứng:** [Rà soát](reviews/UI-MERGE-2026-11-19.md), [JSON](evidence/ui-modernization-2026-11-19.json). Lint còn 9 cảnh báo cũ, 0 lỗi.
 - **Trạng thái:** `COMPLETED` (19/11/2026; xem lịch sử merge trên main và báo cáo kiểm thử).
+
+
+### TASK-026: Demo quản trị ba nhóm Cục – Trường – Đơn vị
+- Spec: 18-ADMIN-THREE-GROUPS-DEMO.md; phê duyệt trực tiếp ngày 23/11/2026.
+- Trạng thái: COMPLETED (demo local).
+- Bằng chứng: docs/evidence/admin-demo/summary.json. Build, typecheck, lint, 13 bộ kiểm thử, 237 kiểm tra trình duyệt/API và 26 kiểm tra vận hành đạt.
+- Phạm vi: policy/guard toàn bộ Admin API, scope/suppression server, ba góc nhìn, ba tài khoản DB demo riêng, luồng QR cùng DB và kiểm thử. Không triển khai toàn bộ lộ trình catalog/version trong báo cáo.
+- Acceptance: 8 mục trong Spec 18; ghi bằng chứng sau khi chạy kiểm thử.
+
+### TASK-027: Đồng bộ giao diện Trường/Đơn vị và giải thích rà soát nghi trùng
+
+- Trạng thái: COMPLETED (demo local).
+- Spec 19. Trường có sáu mục chỉ đọc, đơn vị hai mục với phạm vi hiện hành. Chứng minh dữ liệu trường đã bảo vệ, giao dịch thẩm tra vẫn thuộc Cục.
+- Nghiệm thu: 69 kiểm tra trình duyệt/API đạt ở 320×568, 390×844, 768×900 và 1440×900, 0 lỗi JavaScript. Typecheck, lint, build, test quyền 221 kiểm tra, test nghi trùng 8/8, kiểm thử DB riêng về phiếu nộp trước và phân tách theo đợt. Bằng chứng: docs/evidence/role-workspaces-v2/qa.json.
+- Quy trình giao ca xác minh và phản hồi là phương án nghiệp vụ chưa triển khai.
+
+### TASK-028: Trường chốt nghi trùng, Cục kiểm tra và sửa
+
+- Trạng thái: COMPLETED (demo local).
+- Spec 20. Quyết định có hiệu lực khi Trường chốt. Lưu lý do và lịch sử theo phiên bản. Cục sửa với lý do, đơn vị giữ giới hạn.
+- 20 kiểm tra trình duyệt/API đạt. Typecheck, lint, build, 236 kiểm tra phân quyền, 8 kiểm tra nghi trùng và ca tích hợp có cạnh tranh cập nhật đều đạt.
+- Bằng chứng: docs/evidence/school-decision/qa.json và tests/services/duplicate-review-campaign.test.ts.
+
+### TASK-029 — Giao diện quản trị dùng chung
+
+- Trạng thái COMPLETED trên demo local. Yêu cầu và phạm vi tại [Spec 21](21-SHARED-ADMIN-WORKSPACES.md).
+- Sáu mục Trường khớp menu Cục. Tổng quan và B1–B6 của Đơn vị dùng cùng cấu trúc, theo phạm vi được cấp. Tra cứu Tỉnh/Xã, vòng đời liên kết, chốt và sửa nghi trùng, văn bản 12 mục và bảo vệ nhóm nhỏ đã đối chiếu với tiêu chí liên quan tại Spec 14.
+- Typecheck, lint, build, 251 kiểm tra quyền và 8 kiểm tra nghi trùng đạt. 53 kiểm tra trình duyệt/API đạt, với 0 lỗi JavaScript. Lint còn cảnh báo. Bằng chứng tại `docs/evidence/shared-admin-workspaces/qa.json`.
+
+
+### TASK-030 — Hợp nhất Phân tích B1–B6 và giới thiệu quản trị
+
+- Trạng thái COMPLETED trên demo local theo Spec 22. Dùng chung sáu tab cho Cục, Trường và Đơn vị. Giữ phân quyền, bối cảnh đợt, địa bàn và bảo vệ số liệu xuyên suốt.
+- Đối chiếu AC-18 đến AC-25 liên quan. B1 có tổng và lý do loại theo quyền. B2 đủ 16 nhóm và bốn trạng thái. B3 mở phân bố và Gap tại chỗ. B4 và B5 có các phân tổ nghiệp vụ. B6 có năm hình thức, lưu ý dữ liệu và số ô đã bảo vệ khi có. Tỷ lệ phản hồi vẫn chờ xác định mẫu số.
+- Typecheck, lint, build, 257 kiểm tra quyền và công bố, 26 kiểm tra B1–B6, bộ kiểm tra Excel và 63 kiểm tra trình duyệt/API/tệp họp đạt. Lint còn cảnh báo ở các phần có sẵn. Bằng chứng tại `docs/evidence/analytics-meeting/qa.json`.
+
+
+### TASK-031 — Màu phân tích, thanh điều hướng và chú giải
+
+- Trạng thái COMPLETED theo Spec 23. Giao diện B1–B6 làm nổi bật các chỉ số nghiệp vụ. Thanh điều hướng thu gọn và lưu lựa chọn trên desktop, menu điện thoại hỗ trợ nút đóng và Escape. Có chú giải tại chỗ cho ba vai trò.
+- Đối chiếu AC-19 đến AC-25 liên quan. Typecheck, lint, build, 257 kiểm tra quyền/công bố, 26 kiểm tra nghiệp vụ B1–B6 và 89 kiểm tra trình duyệt/API/file họp đạt. Lint còn các cảnh báo có sẵn.
+- Bằng chứng tại `docs/evidence/analytics-polish/qa.json`. File giới thiệu quản trị đã cập nhật ảnh và mục giải thích.
+
+
+### TASK-032 — Báo cáo tổng hợp duy nhất trong demo và prompt rà soát
+
+- Trạng thái COMPLETED theo Spec 24. Demo hiển thị đầy đủ số tổng hợp trong một cách xem B1–B6. Quyền địa bàn, lý do loại và xuất dữ liệu giữ theo vai trò.
+- Đối chiếu AC-18 đến AC-25. Quy tắc công bố trong AC-25 áp dụng ngoài môi trường demo minh họa. Các chỉ số và mẫu số nghiệp vụ giữ nguyên công thức.
+- Typecheck, lint, build, 260 kiểm tra quyền/công bố, 26 kiểm tra B1–B6, bộ test Excel và 96 kiểm tra trình duyệt/API/tệp họp đạt. Lint còn cảnh báo có sẵn. Bằng chứng tại `docs/evidence/demo-single-report/qa.json`.
+- Prompt tại `docs/PROMPT-ANTIGRAVITY-RA-SOAT-QUAN-TRI.md` yêu cầu bàn giao một tệp báo cáo. Tệp giới thiệu cho cuộc họp đã cập nhật.

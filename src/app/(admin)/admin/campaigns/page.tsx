@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import {
   QrCode,
   Download,
+  MapPin,
   Copy,
   Check,
   ExternalLink,
@@ -22,6 +23,9 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { useProgressiveItems } from "@/hooks/useProgressiveItems";
+import { useAdminSession } from "@/components/admin/AdminSession";
+import Link from "next/link";
+import type { CampaignOverview, PublishedCampaignLink } from "@/lib/campaign-overview";
 
 interface ProvinceLinkItem {
   _id: string;
@@ -36,6 +40,9 @@ interface ProvinceLinkItem {
   updatedAt: string;
 }
 
+type WorkspaceLink = ProvinceLinkItem | PublishedCampaignLink;
+const day = (date: string) => new Date(date).toLocaleDateString("vi-VN");
+
 interface CampaignStats {
   totalLinks: number;
   activeLinks: number;
@@ -45,7 +52,11 @@ interface CampaignStats {
 }
 
 export default function CampaignsPage() {
-  const [links, setLinks] = useState<ProvinceLinkItem[]>([]);
+  const canManage = useAdminSession().role === "TECHNICAL_ADMIN";
+  const [campaigns, setCampaigns] = useState<CampaignOverview[]>([]);
+  const [selectedCampaign, setSelectedCampaign] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [links, setLinks] = useState<WorkspaceLink[]>([]);
   const [stats, setStats] = useState<CampaignStats>({
     totalLinks: 0,
     activeLinks: 0,
@@ -64,14 +75,25 @@ export default function CampaignsPage() {
   const fetchLinks = async () => {
     try {
       setIsLoading(true);
-      const res = await fetch("/api/admin/campaigns/links");
-      const data = await res.json();
-      if (data.success) {
-        setLinks(data.data || []);
-        if (data.stats) setStats(data.stats);
+      const [overview, response] = await Promise.all([
+        fetch(canManage ? "/api/admin/campaigns/overview" : "/api/admin/campaigns/overview?view=participation"),
+        canManage ? fetch("/api/admin/campaigns/links") : null,
+      ]);
+      const published = await overview.json();
+      if (!overview.ok || !published.success) throw new Error("Chưa tải được đợt khảo sát.");
+      setCampaigns(published.data);
+      setSelectedCampaign(current => current || published.data[0]?.code || "");
+      if (response) {
+        const body = await response.json();
+        if (!response.ok || !body.success) throw new Error("Chưa tải được liên kết khảo sát.");
+        setLinks(body.data);
+        setStats(body.stats);
+      } else {
+        setLinks(published.links);
       }
+      setLoadError("");
     } catch {
-      // Ignored
+      setLoadError("Chưa tải được dữ liệu đợt khảo sát. Hãy thử làm mới.");
     } finally {
       setIsLoading(false);
     }
@@ -79,7 +101,7 @@ export default function CampaignsPage() {
 
   useEffect(() => {
     fetchLinks();
-  }, []);
+  }, [canManage]);
 
   const handleCopy = (token: string, url: string) => {
     navigator.clipboard.writeText(url);
@@ -160,11 +182,20 @@ export default function CampaignsPage() {
   };
 
   // Filtered links
-  const filteredLinks = links.filter((p) => {
+  const campaign = campaigns.find(item => item.code === selectedCampaign);
+  const campaignLinks = links.filter(p => !("campaignCode" in p) || p.campaignCode === selectedCampaign);
+  const shownStats = canManage ? stats : {
+    totalLinks: campaignLinks.length,
+    activeLinks: campaignLinks.filter(p => p.status === "ACTIVE").length,
+    pausedLinks: campaignLinks.filter(p => p.status === "PAUSED").length,
+    expiredLinks: campaignLinks.filter(p => p.status === "EXPIRED").length,
+    totalSubmissions: 0,
+  };
+  const filteredLinks = campaignLinks.filter((p) => {
     const matchesSearch =
       p.provinceName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.provinceCode.includes(searchQuery) ||
-      p.token.toLowerCase().includes(searchQuery.toLowerCase());
+      ("token" in p && p.token.toLowerCase().includes(searchQuery.toLowerCase()));
 
     const matchesStatus =
       statusFilter === "ALL" || p.status === statusFilter;
@@ -183,15 +214,15 @@ export default function CampaignsPage() {
   return (
     <div className="flex flex-col h-full overflow-hidden bg-slate-50">
       {/* 1. HEADER (FIXED, NO SCROLL) */}
-      <div className="shrink-0 bg-white border-b border-slate-200/80 px-6 py-4">
+      <div className="shrink-0 bg-white border-b border-slate-200/80 px-4 sm:px-6 py-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
               <QrCode className="w-6 h-6 text-blue-600" />
-              Sổ Quản lý Đường dẫn Khảo sát & Mã QR Cấp Tỉnh
+              {canManage ? "Sổ Quản lý Đường dẫn Khảo sát & Mã QR Cấp Tỉnh" : "Lịch Đợt Khảo sát & Trạng thái Địa bàn"}
             </h1>
             <p className="text-[15px] text-slate-500 mt-1">
-              Quản lý vòng đời liên kết độc lập từng tỉnh: Đóng/Mở nhận phiếu, Gia hạn và Đổi mã bảo mật (Rotate Token)
+              {canManage ? "Quản lý liên kết, mã QR và trạng thái tiếp nhận theo địa bàn." : "Theo dõi lịch khảo sát và trạng thái tiếp nhận theo địa bàn."}
             </p>
           </div>
 
@@ -204,14 +235,14 @@ export default function CampaignsPage() {
               Làm mới
             </button>
 
-            <button
+            {canManage && <button
               onClick={handleDownloadZip}
               disabled={isDownloadingZip}
               className="inline-flex items-center gap-2 px-4 py-2 text-[15px] font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-lg transition-colors shadow-xs cursor-pointer"
             >
               <Download className={`w-4 h-4 ${isDownloadingZip ? "animate-bounce" : ""}`} />
               {isDownloadingZip ? "Đang nén file..." : "Tải gói 34 QR (.ZIP)"}
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -223,32 +254,33 @@ export default function CampaignsPage() {
           </div>
         )}
 
+        {loadError && <p role="alert" className="mt-3 text-rose-800">{loadError}</p>}
         {/* 2. STATS CARDS */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
           <div className="bg-slate-50/80 border border-slate-200/80 rounded-lg p-3">
             <div className="text-[15px] text-slate-500 font-medium">Tổng số địa bàn</div>
-            <div className="text-xl font-bold text-slate-800 mt-1">{stats.totalLinks} Tỉnh/Thành</div>
+            <div className="text-xl font-bold text-slate-800 mt-1">{shownStats.totalLinks} Tỉnh/Thành</div>
           </div>
           <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-lg p-3">
             <div className="text-[15px] text-emerald-700 font-medium flex items-center gap-1.5">
               <PlayCircle className="w-3.5 h-3.5 text-emerald-600" />
               Đang mở nhận phiếu
             </div>
-            <div className="text-xl font-bold text-emerald-800 mt-1">{stats.activeLinks}</div>
+            <div className="text-xl font-bold text-emerald-800 mt-1">{shownStats.activeLinks}</div>
           </div>
           <div className="bg-amber-50/60 border border-amber-200/80 rounded-lg p-3">
             <div className="text-[15px] text-amber-700 font-medium flex items-center gap-1.5">
               <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
               Đang tạm dừng
             </div>
-            <div className="text-xl font-bold text-amber-800 mt-1">{stats.pausedLinks}</div>
+            <div className="text-xl font-bold text-amber-800 mt-1">{shownStats.pausedLinks}</div>
           </div>
           <div className="bg-blue-50/60 border border-blue-200/80 rounded-lg p-3">
             <div className="text-[15px] text-blue-700 font-medium flex items-center gap-1.5">
               <FileCheck className="w-3.5 h-3.5 text-blue-600" />
-              Tổng phiếu toàn quốc
+              {canManage ? "Tổng phiếu toàn quốc" : "Liên kết hết hạn"}
             </div>
-            <div className="text-xl font-bold text-blue-800 mt-1">{stats.totalSubmissions}</div>
+            <div className="text-xl font-bold text-blue-800 mt-1">{canManage ? shownStats.totalSubmissions : shownStats.expiredLinks}</div>
           </div>
         </div>
 
@@ -258,7 +290,8 @@ export default function CampaignsPage() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Tìm theo tên tỉnh, mã số hoặc token..."
+              aria-label="Tìm địa bàn"
+              placeholder={canManage ? "Tìm theo tên tỉnh, mã số hoặc token..." : "Tìm theo tên tỉnh, mã số..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-1.5 text-[15px] bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -278,13 +311,23 @@ export default function CampaignsPage() {
               <option value="ALL">Tất cả địa bàn</option>
               <option value="ACTIVE">Đang nhận phiếu</option>
               <option value="PAUSED">Đang tạm dừng</option>
+              <option value="EXPIRED">Đã hết hạn</option>
             </select>
           </div>
         </div>
       </div>
 
       {/* 4. MAIN CARDS GRID (SCROLLS INTERNALLY) */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-6">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
+        {campaign && <section className="civic-panel rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-slate-900">{campaign.title}</h2>
+            <p className="mt-1 text-sm text-slate-600">{campaign.code} · Bộ phiếu {campaign.schemaVersion} · {day(campaign.startDate)} – {day(campaign.endDate)} · {campaign.status === "OPEN" ? "Đang mở" : "Đã đóng"}</p>
+          </div>
+          {!canManage && campaigns.length > 1 && <select aria-label="Đợt khảo sát" value={selectedCampaign} onChange={event => setSelectedCampaign(event.target.value)} className="min-h-11 rounded-lg border border-slate-300 bg-white px-3">
+            {campaigns.map(item => <option key={item.code} value={item.code}>{item.code}</option>)}
+          </select>}
+        </section>}
         {isLoading && links.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-slate-400">
             <RefreshCw className="w-6 h-6 animate-spin text-blue-600 mb-2" />
@@ -297,12 +340,14 @@ export default function CampaignsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
             {visibleItems.map((p) => {
-              const isCopied = copiedToken === p.token;
+              const privateLink = "token" in p ? p : null;
+              const isCopied = privateLink && copiedToken === privateLink.token;
+              const statusLabel = p.status === "EXPIRED" ? "Hết hạn" : p.status === "ACTIVE" ? "Đang mở" : "Tạm dừng";
               const isActive = p.status === "ACTIVE";
 
               return (
                 <div
-                  key={p.provinceCode}
+                  key={privateLink?._id ?? selectedCampaign + ":" + p.provinceCode}
                   className={`bg-white rounded-xl border transition-all duration-200 overflow-hidden flex flex-col justify-between ${
                     isActive
                       ? "border-slate-200/90 shadow-2xs hover:shadow-md hover:border-blue-300"
@@ -329,16 +374,16 @@ export default function CampaignsPage() {
                         }`}
                       >
                         <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-amber-500"}`} />
-                        {isActive ? "Đang mở" : "Tạm dừng"}
+                        {statusLabel}
                       </span>
                     </div>
 
                     {/* QR Code and Stats */}
-                    <div className="flex items-center gap-3 bg-slate-50 p-2.5 rounded-lg border border-slate-100 mb-3">
+                    {privateLink ? <div className="flex items-center gap-3 bg-slate-50 p-2.5 rounded-lg border border-slate-100 mb-3">
                       <div className="relative group shrink-0 bg-white p-1 rounded-md border border-slate-200 shadow-2xs">
-                        {p.qrCodeDataUrl ? (
+                        {privateLink.qrCodeDataUrl ? (
                           <img
-                            src={p.qrCodeDataUrl}
+                            src={privateLink.qrCodeDataUrl}
                             alt={`QR ${p.provinceName}`}
                             className="w-20 h-20 object-contain rounded"
                           />
@@ -349,7 +394,7 @@ export default function CampaignsPage() {
                         )}
                         <button
                           type="button"
-                          onClick={() => handleDownloadSingleQR(p.qrCodeDataUrl || "", p.provinceName, p.provinceCode)}
+                          onClick={() => handleDownloadSingleQR(privateLink.qrCodeDataUrl || "", p.provinceName, p.provinceCode)}
                           className="absolute inset-0 bg-slate-900/60 text-white flex items-center justify-center rounded opacity-0 group-hover:opacity-100 transition-opacity text-[13.5px] font-medium"
                           title="Tải ảnh QR này"
                         >
@@ -361,26 +406,29 @@ export default function CampaignsPage() {
                       <div className="flex-1 min-w-0 text-[14px] space-y-1">
                         <div className="flex items-center justify-between text-slate-500">
                           <span>Phiếu đã nộp:</span>
-                          <span className="font-bold text-slate-800 text-[15px]">{p.totalSubmissions}</span>
+                          <span className="font-bold text-slate-800 text-[15px]">{privateLink.totalSubmissions}</span>
                         </div>
                         <div className="text-slate-400 text-[13.5px] truncate">
-                          Mã: <code className="text-slate-600 font-mono">{p.token}</code>
+                          Mã: <code className="text-slate-600 font-mono">{privateLink.token}</code>
                         </div>
-                        {p.lastSubmissionAt && (
+                        {privateLink.lastSubmissionAt && (
                           <div className="text-[13.5px] text-slate-400 truncate">
-                            Nộp gần nhất: {new Date(p.lastSubmissionAt).toLocaleDateString("vi-VN")}
+                            Nộp gần nhất: {new Date(privateLink.lastSubmissionAt).toLocaleDateString("vi-VN")}
                           </div>
                         )}
                       </div>
-                    </div>
+                    </div> : <div className="flex items-center gap-3 bg-slate-50 rounded-lg border border-slate-100 p-3 min-h-[6rem]">
+                      <div className="grid place-items-center size-11 shrink-0 rounded-lg bg-white border border-slate-200 text-[#12457a]"><MapPin className="size-5" aria-hidden="true" /></div>
+                      <div><p className="font-semibold text-slate-800">{campaign?.code}</p><p className="mt-1 text-sm text-slate-600">{campaign ? day(campaign.startDate) + " – " + day(campaign.endDate) : ""}</p></div>
+                    </div>}
                   </div>
 
                   {/* Actions Footer */}
-                  <div className="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-1 text-[15px]">
+                  {privateLink ? <div className="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-1 text-[15px]">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => handleCopy(p.token, p.surveyUrl)}
+                        onClick={() => handleCopy(privateLink.token, privateLink.surveyUrl)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[14px] font-medium transition-colors cursor-pointer ${
                           isCopied
                             ? "bg-emerald-600 text-white"
@@ -393,7 +441,7 @@ export default function CampaignsPage() {
                       </button>
 
                       <a
-                        href={p.surveyUrl}
+                        href={privateLink.surveyUrl}
                         target="_blank"
                         rel="noreferrer"
                         className="p-1 text-slate-500 hover:text-blue-600 hover:bg-white rounded border border-transparent hover:border-slate-200 transition-colors"
@@ -407,13 +455,14 @@ export default function CampaignsPage() {
                       {/* Đóng / Mở nút */}
                       <button
                         type="button"
-                        onClick={() => handleToggleStatus(p)}
+                        onClick={() => handleToggleStatus(privateLink)}
                         className={`p-1 rounded transition-colors cursor-pointer ${
                           isActive
                             ? "text-amber-600 hover:bg-amber-100"
                             : "text-emerald-600 hover:bg-emerald-100"
                         }`}
-                        title={isActive ? "Tạm dừng nhận phiếu tỉnh này" : "Tiếp tục nhận phiếu tỉnh này"}
+                        disabled={p.status === "EXPIRED"}
+                        title={p.status === "EXPIRED" ? "Liên kết đã hết hạn" : isActive ? "Tạm dừng nhận phiếu tỉnh này" : "Tiếp tục nhận phiếu tỉnh này"}
                       >
                         {isActive ? <PauseCircle className="w-4 h-4" /> : <PlayCircle className="w-4 h-4" />}
                       </button>
@@ -421,14 +470,16 @@ export default function CampaignsPage() {
                       {/* Đổi mã bảo mật (Rotate) */}
                       <button
                         type="button"
-                        onClick={() => setRotatingLink(p)}
+                        onClick={() => setRotatingLink(privateLink)}
                         className="p-1 text-slate-500 hover:text-purple-600 hover:bg-purple-50 rounded transition-colors cursor-pointer"
                         title="Đổi mã bảo mật (Rotate Token) khi liên kết bị lộ"
                       >
                         <KeyRound className="w-4 h-4" />
                       </button>
                     </div>
-                  </div>
+                  </div> : <div className="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100">
+                    <Link href={`/admin/analytics?provinceCode=${p.provinceCode}`} className="inline-flex min-h-8 items-center gap-2 text-[15px] font-semibold text-[#12457a] hover:underline">Xem báo cáo <ExternalLink className="size-3.5" aria-hidden="true" /></Link>
+                  </div>}
                 </div>
               );
             })}

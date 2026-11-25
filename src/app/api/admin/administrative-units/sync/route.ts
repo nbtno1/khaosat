@@ -1,9 +1,13 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { AdministrativeUnitsService } from "@/services/administrative-units.service";
 import { logActionFromRequest } from "@/lib/audit-logger";
 
 export async function POST(request: NextRequest) {
+  const access = await authorizeAdmin(request, "catalog", "POST");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
     const allowedRoles = ["TECHNICAL_ADMIN", "SYSTEM_ADMIN", "CONTENT_ADMIN"];

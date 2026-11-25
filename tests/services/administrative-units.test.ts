@@ -1,3 +1,5 @@
+import {after as afterDemoTests} from "node:test";
+import mongooseForTestCleanup from "mongoose";
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import { AdministrativeUnitsService } from "../../src/services/administrative-units.service";
@@ -123,3 +125,5 @@ describe("PHÂN HỆ CẤU HÌNH ĐƠN VỊ HÀNH CHÍNH (34 TỈNH & 3.321 XÃ/
     console.log("  ✓ PASS TC-DVHC-05: Thêm mới, tra cứu và xóa xã/phường hoạt động hoàn hảo");
   });
 });
+
+afterDemoTests(async()=>{await mongooseForTestCleanup.disconnect();});

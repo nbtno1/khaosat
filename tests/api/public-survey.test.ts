@@ -1,3 +1,4 @@
+import mongooseForTestCleanup from "mongoose";
 import { NextRequest } from "next/server";
 import { GET as validateLinkHandler } from "../../src/app/api/public/survey/validate-link/[token]/route";
 import { GET as schemaHandler } from "../../src/app/api/public/survey/schema/[version]/route";
@@ -74,7 +75,7 @@ async function runTests() {
   console.log("==================================================");
 }
 
-runTests().catch((err) => {
+runTests().finally(()=>mongooseForTestCleanup.disconnect()).catch((err) => {
   console.error("Test execution error:", err);
   process.exit(1);
 });

@@ -1,3 +1,4 @@
+import mongooseForTestCleanup from "mongoose";
 import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
@@ -575,7 +576,7 @@ async function runAll23OfficialTestCases() {
     assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "VIEW_INTERNAL_TABLES"), false, "Tuyệt đối cấm xem bảng nội bộ");
     assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "EXPORT_INTERNAL_EXCEL"), false, "Tuyệt đối cấm xuất Excel nội bộ");
     assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "VIEW_SUPPRESSED_TABLES"), true, "Được xem bảng đã ẩn số liệu");
-    assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "EXPORT_LOCAL_EXCEL"), true, "Được xuất Excel đã ẩn danh");
+    assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "EXPORT_LOCAL_EXCEL"), false, "Chưa cấp xuất Excel theo Spec 18");
     passCount++;
     console.log("  ✓ PASS TC-22: Hàng rào RBAC chặn đứng mọi vi phạm dữ liệu thô của Đầu mối địa phương");
   }
@@ -611,7 +612,7 @@ async function runAll23OfficialTestCases() {
   console.log("================================================================================\n");
 }
 
-runAll23OfficialTestCases().catch((err) => {
+runAll23OfficialTestCases().finally(()=>mongooseForTestCleanup.disconnect()).catch((err) => {
   console.error("LỖI KIỂM THỬ E2E:", err);
   process.exit(1);
 });

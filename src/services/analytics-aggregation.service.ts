@@ -35,8 +35,8 @@ export class AnalyticsAggregationService {
 
       const records = await SurveyResponse.find(query).lean();
       return records;
-    } catch (_) {
-      return [];
+    } catch (error) {
+      throw error;
     }
   }
 
@@ -59,8 +59,8 @@ export class AnalyticsAggregationService {
 
       const records = await SurveyResponse.find(query).lean();
       return records;
-    } catch (_) {
-      return [];
+    } catch (error) {
+      throw error;
     }
   }
 

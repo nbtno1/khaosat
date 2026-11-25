@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { AdministrativeUnitsService } from "@/services/administrative-units.service";
@@ -7,6 +8,9 @@ import {
 } from "@/lib/validations/administrative-units.schema";
 
 export async function GET(request: NextRequest) {
+  const access = await authorizeAdmin(request, "catalogBrowse", "GET");
+  if (!access.ok) return access.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const parsedQuery = ProvincesQuerySchema.safeParse({
@@ -39,6 +43,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const access = await authorizeAdmin(request, "catalog", "POST");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
     // Cho phép nếu có role quản trị, hoặc trong demo mode

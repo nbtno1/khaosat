@@ -1,8 +1,12 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { AdministrativeUnitsService } from "@/services/administrative-units.service";
 
 export async function GET(request: NextRequest) {
+  const access = await authorizeAdmin(request, "catalog", "GET");
+  if (!access.ok) return access.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const format = searchParams.get("format") || "excel";
