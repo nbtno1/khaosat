@@ -1,3 +1,4 @@
+import mongooseForTestCleanup from "mongoose";
 import { CapacityGapService } from "../../src/services/capacity-gap.service";
 import { AnalyticsAggregationService } from "../../src/services/analytics-aggregation.service";
 
@@ -84,7 +85,7 @@ async function runTests() {
   console.log("==================================================");
 }
 
-runTests().catch((err) => {
+runTests().finally(()=>mongooseForTestCleanup.disconnect()).catch((err) => {
   console.error("Test execution error:", err);
   process.exit(1);
 });

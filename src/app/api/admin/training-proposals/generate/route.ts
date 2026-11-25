@@ -1,8 +1,12 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { TrainingProposalService } from "@/services/training-proposal.service";
 
 export async function POST(req: NextRequest) {
+  const access = await authorizeAdmin(req, "proposals", "POST");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(req);
     if (!session) {

@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { AuditLogService } from "@/services/audit-log.service";
@@ -8,6 +9,9 @@ import { logActionFromRequest } from "@/lib/audit-logger";
  * ĐẶC QUYỀN DUY NHẤT: Chỉ tài khoản Cục Công nghệ thông tin (role TECHNICAL_ADMIN) mới có quyền truy cập
  */
 export async function GET(request: NextRequest) {
+  const access = await authorizeAdmin(request, "logs", "GET");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
 
@@ -84,6 +88,9 @@ export async function GET(request: NextRequest) {
  * Cho phép ghi nhận sự kiện thao tác hoặc truy cập trang từ frontend
  */
 export async function POST(request: NextRequest) {
+  const access = await authorizeAdmin(request, "logs", "POST");
+  if (!access.ok) return access.response;
+
   try {
     const body = await request.json();
     const { action, module, description, targetResource, targetId, details, status } = body;

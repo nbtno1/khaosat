@@ -98,3 +98,15 @@ Các điểm dưới đây được ghi nhận từ mã nguồn, không thay đ�
 - Điểm cần thống nhất: Câu 7 Spec 300 / Zod 500 vẫn chưa chốt, prototype chỉ đếm ký tự; trường Khác dùng 200 theo Spec 12 trong khi Zod hiện tại 255; Part1 Zod còn yêu cầu `districtName`, không tự thêm cấp hành chính vào phiếu theo danh mục mới; mã trạng thái/payload có khác biệt giữa trích yếu Spec và seed/Zod. Các khác biệt đã được trình bày trong mục Kiểm thử & phạm vi, chưa sửa validation/model/API.
 - Giới hạn demo được công bố: thay đổi chỉ ở bộ nhớ tab; CSV/JSON/SVG demo có thể tải thật, QR trỏ `example.invalid`; chưa tạo XLSX đa sheet, ZIP 34 QR, dữ liệu gốc mã hóa, phiên đăng nhập server hoặc ký duyệt điện tử. Các nút xử lý quan trọng có mô phỏng và xác nhận rõ, không báo đã gửi/lưu máy chủ.
 - Impact Analysis cho bước triển khai: không cần schema/endpoint mới chỉ cho phần thị giác; giữ version, mã dữ liệu, Zero-PII, Zod/RBAC/suppression server, khung Admin full-height và `useProgressiveItems`. Cần duyệt phương án và thống nhất các drift nêu trên trước khi thay `src/`; test ứng dụng liên quan phải chạy khi thực sự triển khai. Không đổi trạng thái 24 task đã hoàn thành.
+
+## ADM-DUPLICATE-REVIEW-HANDOFF
+
+- Người dùng đề xuất đơn vị xác minh và Trường hoặc Cục duyệt. Demo chọn luồng minh họa Đơn vị xác minh → Trường đề nghị → Cục duyệt. Không mở quyền xem phiếu từng người cho hai nhóm chỉ đọc.
+- Trước triển khai thật cần chốt đơn vị nhận dữ kiện nào, ai giao và thu hồi ca, ai duyệt theo ủy quyền, tiêu chí xác minh bản chính thức và dấu vết xử lý. Tách dữ liệu nghiệp vụ theo phạm vi và kiểm thử trước khi cấp quyền.
+
+## Rà soát hai cách xem B1–B6 — 24/11/2026
+
+- B1 nội bộ có tổng phiếu hợp lệ, phiếu loại và số xã. Giao diện chưa thể hiện lý do loại dù API đã trả và AC-18 yêu cầu báo cáo. B1 dùng chung có phân tổ cơ quan, vị trí và tư cách nhưng thiếu các tổng đối chiếu với mẫu số B2.
+- B5 dùng chung thiếu nhãn phân loại theo AC-23. B6 dùng chung có lưu ý chọn tối đa hai hình thức; chỉ tiêu bối cảnh dữ liệu tại FR-021 chưa được hiển thị đầy đủ trong cả hai giao diện. Cần xác nhận nguồn của mẫu số tỷ lệ phản hồi trước khi hiển thị, phân biệt với chỉ tiêu thu thập.
+- Chuyển từ cách xem dùng chung đã bật bảo vệ sang bảng nội bộ mặc định tắt bảo vệ. Nút ẩn ở bảng nội bộ chỉ định dạng một số giá trị đếm tại trình duyệt. Cần thống nhất chế độ bảo vệ phía máy chủ khi thiết kế lại và kiểm tra đồng nhất với xuất báo cáo trước khi công bố.
+- Phương án cần duyệt gồm một màn hình sáu tab với phần chi tiết trong từng bảng, ưu tiên khối kiểm tra mẫu B1 và bốn trạng thái của B2. Dùng bộ lọc địa bàn chung và xác định đợt khảo sát, chỉ hiện bộ chọn đợt khi có nhiều đợt. Tác động dự kiến ở UI và hợp đồng dữ liệu công bố, cần kiểm thử phân quyền, nhóm nhỏ, đối chiếu số liệu, chuyển tab và xuất báo cáo. Rà soát này chưa đổi schema, API hoặc mã nguồn.

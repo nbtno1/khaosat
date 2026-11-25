@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const UserRoleEnum = z.enum([
   "TECHNICAL_ADMIN",
+  "SCHOOL_VIEWER",
   "SYSTEM_ADMIN",
   "CONTENT_ADMIN",
   "REVIEWER",
@@ -34,7 +35,7 @@ export const CreateUserSchema = z.object({
   role: UserRoleEnum,
   assignedProvinceCodes: z.array(z.string()).default([]),
   isActive: z.boolean().default(true),
-});
+}).superRefine((data,ctx)=>{if(data.role==="LOCAL_COORDINATOR"&&!data.assignedProvinceCodes.length)ctx.addIssue({code:z.ZodIssueCode.custom,path:["assignedProvinceCodes"],message:"Đơn vị phải được gán ít nhất một địa bàn."});});
 
 export const UpdateUserSchema = z.object({
   fullName: z

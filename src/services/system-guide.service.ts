@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { isIsolatedAdminDemo } from "@/lib/admin-demo-env";
 import { connectToDatabase } from "@/lib/db";
 import { SurveySchemaConfig } from "@/models/SurveySchemaConfig";
 import { Campaign } from "@/models/Campaign";
@@ -87,6 +88,7 @@ export class SystemGuideService {
       this.getCustomGuides(),
     ]);
 
+    const demo = isIsolatedAdminDemo();
     // Danh mục các module chức năng hiện có trên phần mềm
     const modules: SoftwareModuleGuide[] = [
       {
@@ -204,9 +206,10 @@ export class SystemGuideService {
         name: "Phân tích & 6 Bảng Tổng hợp Kết quả (Phần IV Tài liệu số 2)",
         route: "/admin/analytics",
         icon: "Layers",
-        description:
-          "Công cụ tính toán tự động 6 bảng tổng hợp B1 - B6, đo lường khoảng thiếu hụt năng lực theo ma trận chuẩn và hỗ trợ quy tắc ẩn danh số liệu nhỏ.",
-        allowedRoles: [
+        description: demo
+          ? "Xem sáu bảng số liệu tổng hợp B1–B6 theo đợt khảo sát và địa bàn được cấp."
+          : "Công cụ tính toán tự động 6 bảng tổng hợp B1 - B6, đo lường khoảng thiếu hụt năng lực theo ma trận chuẩn và hỗ trợ quy tắc ẩn danh số liệu nhỏ.",
+        allowedRoles: demo ? ["Cục CNTT", "Trường", "Đơn vị theo địa bàn được gán"] : [
           ROLE_LABELS.TECHNICAL_ADMIN,
           ROLE_LABELS.CONTENT_ADMIN,
           ROLE_LABELS.REVIEWER,
@@ -220,7 +223,8 @@ export class SystemGuideService {
           "Bảng B4: Nhu cầu đào tạo theo chuyên đề và 3 mức độ cấp thiết (6 tháng, 12 tháng, khi có điều kiện)",
           "Bảng B5: Khó khăn trong thực thi công vụ (tách rõ khó khăn đào tạo và ngoài đào tạo)",
           "Bảng B6: Đề xuất 5 hình thức tổ chức bồi dưỡng và giới hạn dữ liệu",
-          "Công tắc bật/tắt chế độ bảo vệ dữ liệu nhỏ (Statistical Disclosure Suppression <5)",
+          demo ? "Một cách xem số liệu tổng hợp, gồm cả số đếm nhỏ trong dữ liệu minh họa."
+            : "Công tắc bật/tắt chế độ bảo vệ dữ liệu nhỏ (Statistical Disclosure Suppression <5)",
         ],
         operationalRules: [
           "Người thuộc trạng thái 'Chưa có dịp thực hiện' được thống kê ở dòng riêng, không tính vào khoảng thiếu hụt.",
@@ -235,7 +239,7 @@ export class SystemGuideService {
         icon: "FileSpreadsheet",
         description:
           "Xuất file Excel gồm trọn bộ 6 sheet tương ứng B1 đến B6 với định dạng bảng biểu, font tiếng Việt và công thức kiểm toán.",
-        allowedRoles: [
+        allowedRoles: demo ? [ROLE_LABELS.TECHNICAL_ADMIN] : [
           `${ROLE_LABELS.TECHNICAL_ADMIN} (Bản Nội bộ & Địa phương)`,
           `${ROLE_LABELS.CONTENT_ADMIN} (Bản Nội bộ & Địa phương)`,
           `${ROLE_LABELS.REVIEWER} (Bản Nội bộ & Địa phương)`,
@@ -245,14 +249,19 @@ export class SystemGuideService {
           "Sinh file .xlsx gồm 6 sheet: B1_NguoiTraLoi, B2_NhomCongViec, B3_KhoangThieuHut, B4_NoiDungCanHoc, B5_KhoKho, B6_HinhThucHoc",
           "Header tiêu đề trang trọng màu xanh navy (#1E3A8A), border xám mỏng, auto-fit cột",
           "Định dạng số nguyên #,##0 cho số lượng và 0.0% cho các cột tỷ lệ phần trăm",
-          "Chế độ INTERNAL: Giữ nguyên 100% số liệu thực phục vụ nội bộ Kiểm toán nhà nước",
-          "Chế độ LOCAL_CONFIDENTIAL: Tự động áp dụng Primary, Row và Secondary Suppression cho số liệu <5",
+          ...(demo ? ["Xuất một báo cáo tổng hợp 6 bảng theo đợt và địa bàn đang chọn."] : [
+            "Chế độ INTERNAL: Giữ nguyên 100% số liệu thực phục vụ nội bộ Kiểm toán nhà nước",
+            "Chế độ LOCAL_CONFIDENTIAL: Tự động áp dụng Primary, Row và Secondary Suppression cho số liệu <5",
+          ]),
         ],
-        operationalRules: [
+        operationalRules: demo ? [
+          "Cục CNTT có quyền xuất Excel 6 bảng.",
+          "Tên tệp và trang tính được đánh dấu là dữ liệu minh họa.",
+        ] : [
           "Đầu mối địa phương bị cấm tải bản INTERNAL qua middleware phân quyền.",
           "Tên file xuất ra được gán nhãn thời gian và chế độ xuất cụ thể.",
         ],
-        apiEndpoints: ["GET /api/admin/export/excel?mode=INTERNAL", "GET /api/admin/export/excel?mode=LOCAL_CONFIDENTIAL"],
+        apiEndpoints: demo ? ["GET /api/admin/export/excel"] : ["GET /api/admin/export/excel?mode=INTERNAL", "GET /api/admin/export/excel?mode=LOCAL_CONFIDENTIAL"],
       },
       {
         id: "administrative_units",

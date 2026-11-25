@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { CampaignLinkService } from "@/services/campaign-link.service";
@@ -7,6 +8,9 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ token: string }> }
 ) {
+  const access = await authorizeAdmin(req, "campaigns", "POST");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(req);
     if (!session || (session.role !== "TECHNICAL_ADMIN" && session.role !== "SYSTEM_ADMIN")) {

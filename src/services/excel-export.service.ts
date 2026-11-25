@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { isIsolatedAdminDemo } from "@/lib/admin-demo-env";
 import { StatisticalDisclosureService, SUPPRESSED_LABEL } from "./statistical-disclosure.service";
 
 export interface ExportOptions {
@@ -54,6 +55,7 @@ export class ExcelExportService {
         : tablesData;
 
     const workbook = new ExcelJS.Workbook();
+    if(process.env.NEXT_PUBLIC_DEMO_MODE==="true"){workbook.title="DEMO · Dữ liệu minh họa";workbook.subject="Không sử dụng làm kết quả khảo sát thực tế";}
     workbook.creator = "Hệ thống Khảo sát Năng lực Quản lý Tài chính - Kiểm toán nhà nước";
     workbook.created = new Date();
 
@@ -97,8 +99,9 @@ export class ExcelExportService {
     worksheet.addRow([tableTitle.toUpperCase()]);
     worksheet.getRow(3).font = { name: "Calibri", size: 13, bold: true, color: { argb: "FF0F172A" } };
 
-    const modeLabel =
-      options.mode === "LOCAL_CONFIDENTIAL"
+    const modeLabel = isIsolatedAdminDemo()
+      ? "BÁO CÁO TỔNG HỢP (Dữ liệu minh họa)"
+      : options.mode === "LOCAL_CONFIDENTIAL"
         ? "BẢN ĐỊA PHƯƠNG (Áp dụng ngưỡng bảo vệ ẩn danh số liệu nhỏ < 5 người)"
         : "BẢN NỘI BỘ KIỂM TOÁN NHÀ NƯỚC (Toàn bộ số liệu thực tế)";
 
@@ -540,6 +543,7 @@ export class ExcelExportService {
     options: { campaignTitle?: string; provinceName?: string } = {}
   ): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
+    if(process.env.NEXT_PUBLIC_DEMO_MODE==="true"){workbook.title="DEMO · Dữ liệu minh họa";workbook.subject="Không sử dụng làm kết quả khảo sát thực tế";}
     workbook.creator = "Kiểm toán nhà nước - Hệ thống Khảo sát Nhu cầu Đào tạo Cấp Xã";
     workbook.created = new Date();
 

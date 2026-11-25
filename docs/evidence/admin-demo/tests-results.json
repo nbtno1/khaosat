@@ -1,0 +1,73 @@
+[
+  {
+    "suite": "scripts/seed-admin-demo.ts",
+    "exitCode": 0,
+    "durationMs": 12427
+  },
+  {
+    "suite": "tests/services/admin-demo.test.ts",
+    "exitCode": 0,
+    "durationMs": 2690,
+    "assertions": 191
+  },
+  {
+    "suite": "tests/validations/survey.schema.test.ts",
+    "exitCode": 0,
+    "durationMs": 1288
+  },
+  {
+    "suite": "tests/api/public-survey.test.ts",
+    "exitCode": 0,
+    "durationMs": 15291
+  },
+  {
+    "suite": "tests/services/duplicate-detection.test.ts",
+    "exitCode": 0,
+    "durationMs": 1581
+  },
+  {
+    "suite": "tests/services/analytics-tables.test.ts",
+    "exitCode": 0,
+    "durationMs": 12506
+  },
+  {
+    "suite": "tests/services/suppression-and-excel.test.ts",
+    "exitCode": 0,
+    "durationMs": 16524
+  },
+  {
+    "suite": "tests/services/auth-and-dashboard.test.ts",
+    "exitCode": 0,
+    "durationMs": 13140
+  },
+  {
+    "suite": "tests/services/administrative-units.test.ts",
+    "exitCode": 0,
+    "durationMs": 14806
+  },
+  {
+    "suite": "tests/e2e/guide-module.test.ts",
+    "exitCode": 0,
+    "durationMs": 12362
+  },
+  {
+    "suite": "tests/services/user-admin.test.ts",
+    "exitCode": 0,
+    "durationMs": 11924
+  },
+  {
+    "suite": "tests/services/survey-questions-admin.test.ts",
+    "exitCode": 0,
+    "durationMs": 12897
+  },
+  {
+    "suite": "tests/services/training-proposal.test.ts",
+    "exitCode": 0,
+    "durationMs": 8912
+  },
+  {
+    "suite": "tests/e2e/23-official-test-cases.test.ts",
+    "exitCode": 0,
+    "durationMs": 20707
+  }
+]

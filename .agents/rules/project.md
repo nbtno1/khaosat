@@ -34,10 +34,12 @@ Quy tắc này áp dụng cho mọi thao tác phát triển và kiểm thử tro
    - Vùng nội dung dài phải sử dụng container con `flex-1 min-h-0 overflow-y-auto` với thanh cuộn nội bộ; bảng dữ liệu phải có `sticky thead`.
 6. **Tối ưu Chuyển Tab (Progressive Item Rendering):**
    - Khi giao diện có nhiều tab hoặc danh sách dài có nhiều icon/inputs phức tạp (ví dụ `/admin/questions`, `/admin/analytics`, `/admin/administrative-units`), bắt buộc áp dụng hook `useProgressiveItems` để hiển thị ngay 3-6 item đầu tiên trong < 16ms, sau đó render dần các item còn lại, tránh hiện tượng đơ trình duyệt.
-7. **Phân quyền Dual-Admin & Bảo mật Nhật ký Hệ thống (ADR-013):**
-   - Hai nhóm tài khoản quản trị: Cục Công nghệ thông tin (`TECHNICAL_ADMIN`) và Quản trị viên Nghiệp vụ (`SYSTEM_ADMIN`).
-   - Cả hai tài khoản có quyền hạn quản trị nghiệp vụ như nhau. Tuy nhiên, quyền `VIEW_AUDIT_LOGS` chỉ cấp độc quyền cho `TECHNICAL_ADMIN`.
-   - Mọi thao tác truy cập trái quyền vào log hệ thống phải tự động trả về `403 Forbidden` và lập tức ghi nhật ký cảnh báo an ninh.
+7. **Phân quyền ba nhóm (Spec 18, ADR-016 — duyệt 23/11/2026):**
+   - TECHNICAL_ADMIN (Cục) toàn quyền, độc quyền quản lý tài khoản và xem nhật ký.
+   - SCHOOL_VIEWER (Trường) đọc các mục được cấp và thẩm tra, chốt phiếu nghi trùng theo Spec 20. Các tác vụ khác giữ quyền chỉ đọc. TECHNICAL_ADMIN (Cục) kiểm tra và sửa chốt kèm lý do.
+   - LOCAL_COORDINATOR chỉ đọc Tổng quan/B1–B6 của địa bàn được gán và hướng dẫn; scope trống không là ALL.
+   - Mọi API kiểm tra quyền và phạm vi ở server; dữ liệu nhóm nhỏ và chỉ số suy ra được bảo vệ trước khi gửi. Role cũ giữ bản ghi nhưng chỉ còn góc nhìn báo cáo, không tự cấp lại quyền Dual-Admin.
+   - Nhật ký ngoài quyền trả 403 và ghi cảnh báo. Cách cấp phát đăng nhập chính thức chưa chốt; tài khoản/mật khẩu demo chỉ thuộc DB local riêng.
 
 ## 3. QUY TRÌNH QUẢN LÝ THAY ĐỔI SPEC
 1. Khi phát hiện yêu cầu mới hoặc mâu thuẫn nghiệp vụ:

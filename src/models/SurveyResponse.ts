@@ -56,6 +56,24 @@ export interface IPart4Info {
   otherOpinions?: string | null;
 }
 
+export interface StoredReviewDecision {
+  actorId: Types.ObjectId;
+  actorRole: "SCHOOL_VIEWER" | "TECHNICAL_ADMIN";
+  previousStatus: ReviewStatus;
+  decision: "VALID" | "EXCLUDED";
+  reason: string;
+  at: Date;
+}
+
+const StoredReviewDecisionSchema = new Schema<StoredReviewDecision>({
+  actorId: { type: Schema.Types.ObjectId, required: true, ref: "User" },
+  actorRole: { type: String, enum: ["SCHOOL_VIEWER", "TECHNICAL_ADMIN"], required: true },
+  previousStatus: { type: String, enum: ["VALID", "EXCLUDED", "PENDING_REVIEW"], required: true },
+  decision: { type: String, enum: ["VALID", "EXCLUDED"], required: true },
+  reason: { type: String, required: true, maxlength: 500 },
+  at: { type: Date, required: true },
+}, { _id: false });
+
 export interface ISurveyResponse extends Document {
   campaignId: Types.ObjectId;
   linkId: Types.ObjectId;
@@ -72,6 +90,8 @@ export interface ISurveyResponse extends Document {
   exclusionReason?: string | null;
   reviewedBy?: Types.ObjectId | null;
   reviewedAt?: Date | null;
+  reviewRevision?: number;
+  reviewHistory?: StoredReviewDecision[];
   submittedAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -186,6 +206,8 @@ const SurveyResponseSchema = new Schema<ISurveyResponse>(
     exclusionReason: { type: String, default: null },
     reviewedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     reviewedAt: { type: Date, default: null },
+    reviewRevision: { type: Number, default: 0, min: 0 },
+    reviewHistory: { type: [StoredReviewDecisionSchema], default: [] },
     submittedAt: { type: Date, default: Date.now, required: true },
   },
   {

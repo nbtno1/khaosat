@@ -1,0 +1,1209 @@
+{
+  "checks": [
+    {
+      "name": "anonymous page redirects to login",
+      "ok": true
+    },
+    {
+      "name": "login demo_cuc",
+      "ok": true
+    },
+    {
+      "name": "login demo_truong",
+      "ok": true
+    },
+    {
+      "name": "login demo_bacninh",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET administrative-units/communes",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST administrative-units/communes",
+      "ok": true
+    },
+    {
+      "name": "anonymous DELETE administrative-units/communes/24",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET administrative-units/communes",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST administrative-units/communes",
+      "ok": true
+    },
+    {
+      "name": "truong denied DELETE administrative-units/communes/24",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET administrative-units/communes",
+      "ok": true
+    },
+    {
+      "name": "anonymous PATCH administrative-units/communes/24",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST administrative-units/communes",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied DELETE administrative-units/communes/24",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET administrative-units/export",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET administrative-units/provinces",
+      "ok": true
+    },
+    {
+      "name": "truong denied PATCH administrative-units/communes/24",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET administrative-units/export",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET administrative-units/provinces",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PATCH administrative-units/communes/24",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST administrative-units/provinces",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET administrative-units/export",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET administrative-units/provinces",
+      "ok": true
+    },
+    {
+      "name": "anonymous PATCH administrative-units/provinces/24/status",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET administrative-units/stats",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST administrative-units/provinces",
+      "ok": true
+    },
+    {
+      "name": "truong denied PATCH administrative-units/provinces/24/status",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET administrative-units/stats",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST administrative-units/provinces",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST administrative-units/sync",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PATCH administrative-units/provinces/24/status",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET administrative-units/stats",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET analytics/tables",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET audit-logs",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST administrative-units/sync",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST audit-logs",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST administrative-units/sync",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET audit-logs",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET campaigns/links",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST audit-logs",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET campaigns/links",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET audit-logs",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST audit-logs",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST campaigns/links/pilot_dot-1-2026_p24/rotate",
+      "ok": true
+    },
+    {
+      "name": "anonymous PATCH campaigns/links/pilot_dot-1-2026_p24/status",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET campaigns/links",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST campaigns/links/pilot_dot-1-2026_p24/rotate",
+      "ok": true
+    },
+    {
+      "name": "truong denied PATCH campaigns/links/pilot_dot-1-2026_p24/status",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET campaigns/qr-zip",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST campaigns/links/pilot_dot-1-2026_p24/rotate",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PATCH campaigns/links/pilot_dot-1-2026_p24/status",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET campaigns/qr-zip",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET export/excel",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET export/raw-data",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET campaigns/qr-zip",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET export/excel",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET export/raw-data",
+      "ok": true
+    },
+    {
+      "name": "anonymous PATCH guide/sections/overview",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET export/excel",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET export/raw-data",
+      "ok": true
+    },
+    {
+      "name": "truong denied PATCH guide/sections/overview",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET progress",
+      "ok": true
+    },
+    {
+      "name": "anonymous PUT questions/schema/3.3/difficulties",
+      "ok": true
+    },
+    {
+      "name": "anonymous PUT questions/schema/3.3/learning-formats",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PATCH guide/sections/overview",
+      "ok": true
+    },
+    {
+      "name": "truong denied PUT questions/schema/3.3/difficulties",
+      "ok": true
+    },
+    {
+      "name": "anonymous PUT questions/schema/3.3/roles",
+      "ok": true
+    },
+    {
+      "name": "truong denied PUT questions/schema/3.3/learning-formats",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PUT questions/schema/3.3/difficulties",
+      "ok": true
+    },
+    {
+      "name": "truong denied PUT questions/schema/3.3/roles",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PUT questions/schema/3.3/learning-formats",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET questions/schema/3.3",
+      "ok": true
+    },
+    {
+      "name": "anonymous PUT questions/schema/3.3",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PUT questions/schema/3.3/roles",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET questions/schema/3.3",
+      "ok": true
+    },
+    {
+      "name": "anonymous PUT questions/schema/3.3/sections",
+      "ok": true
+    },
+    {
+      "name": "truong denied PUT questions/schema/3.3",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET questions/schema/3.3",
+      "ok": true
+    },
+    {
+      "name": "truong denied PUT questions/schema/3.3/sections",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PUT questions/schema/3.3",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST questions/schema/3.3/workgroups",
+      "ok": true
+    },
+    {
+      "name": "anonymous PUT questions/schema/3.3/workgroups",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PUT questions/schema/3.3/sections",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST questions/schema/3.3/workgroups",
+      "ok": true
+    },
+    {
+      "name": "anonymous DELETE questions/schema/3.3/workgroups",
+      "ok": true
+    },
+    {
+      "name": "truong denied PUT questions/schema/3.3/workgroups",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST questions/schema/3.3/workgroups",
+      "ok": true
+    },
+    {
+      "name": "truong denied DELETE questions/schema/3.3/workgroups",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PUT questions/schema/3.3/workgroups",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST questions/schema/3.3/workgroups/012345678901234567890123/topics",
+      "ok": true
+    },
+    {
+      "name": "anonymous PUT questions/schema/3.3/workgroups/012345678901234567890123/topics",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied DELETE questions/schema/3.3/workgroups",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST questions/schema/3.3/workgroups/012345678901234567890123/topics",
+      "ok": true
+    },
+    {
+      "name": "anonymous DELETE questions/schema/3.3/workgroups/012345678901234567890123/topics",
+      "ok": true
+    },
+    {
+      "name": "truong denied PUT questions/schema/3.3/workgroups/012345678901234567890123/topics",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST questions/schema/3.3/workgroups/012345678901234567890123/topics",
+      "ok": true
+    },
+    {
+      "name": "truong denied DELETE questions/schema/3.3/workgroups/012345678901234567890123/topics",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PUT questions/schema/3.3/workgroups/012345678901234567890123/topics",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET questions/versions",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST questions/versions",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied DELETE questions/schema/3.3/workgroups/012345678901234567890123/topics",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET questions/versions",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST reviews/duplicates/resolve-group",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST questions/versions",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET questions/versions",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST reviews/duplicates/resolve-group",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST questions/versions",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET reviews/duplicates",
+      "ok": true
+    },
+    {
+      "name": "anonymous PATCH reviews/duplicates/012345678901234567890123/decision",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST reviews/duplicates/resolve-group",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET reviews/duplicates",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST training-proposals/generate",
+      "ok": true
+    },
+    {
+      "name": "truong denied PATCH reviews/duplicates/012345678901234567890123/decision",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET reviews/duplicates",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST training-proposals/generate",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PATCH reviews/duplicates/012345678901234567890123/decision",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET training-proposals",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST training-proposals",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST training-proposals/generate",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET training-proposals",
+      "ok": true
+    },
+    {
+      "name": "anonymous PATCH training-proposals/012345678901234567890123/approve",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST training-proposals",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET training-proposals/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "truong denied PATCH training-proposals/012345678901234567890123/approve",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST training-proposals",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET training-proposals/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "anonymous PUT training-proposals/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "anonymous DELETE training-proposals/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PATCH training-proposals/012345678901234567890123/approve",
+      "ok": true
+    },
+    {
+      "name": "anonymous GET users",
+      "ok": true
+    },
+    {
+      "name": "truong denied PUT training-proposals/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "truong denied DELETE training-proposals/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "truong denied GET users",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PUT training-proposals/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied DELETE training-proposals/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST users",
+      "ok": true
+    },
+    {
+      "name": "anonymous POST users/012345678901234567890123/reset-password",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied GET users",
+      "ok": true
+    },
+    {
+      "name": "anonymous PUT users/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST users",
+      "ok": true
+    },
+    {
+      "name": "truong denied POST users/012345678901234567890123/reset-password",
+      "ok": true
+    },
+    {
+      "name": "truong denied PUT users/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST users",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied POST users/012345678901234567890123/reset-password",
+      "ok": true
+    },
+    {
+      "name": "anonymous DELETE users/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "anonymous PATCH users/012345678901234567890123/status",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PUT users/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "truong denied DELETE users/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "truong denied PATCH users/012345678901234567890123/status",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied DELETE users/012345678901234567890123",
+      "ok": true
+    },
+    {
+      "name": "bacninh denied PATCH users/012345678901234567890123/status",
+      "ok": true
+    },
+    {
+      "name": "unit progress only Bac Ninh",
+      "ok": true
+    },
+    {
+      "name": "unit cross scope denied progress",
+      "ok": true
+    },
+    {
+      "name": "unit cross scope denied analytics/tables",
+      "ok": true
+    },
+    {
+      "name": "unit safe report only strings",
+      "ok": true
+    },
+    {
+      "name": "unit no raw tables",
+      "ok": true
+    },
+    {
+      "name": "small row protected",
+      "ok": true
+    },
+    {
+      "name": "school cannot request draft list",
+      "ok": true
+    },
+    {
+      "name": "fixture has draft",
+      "ok": true
+    },
+    {
+      "name": "school draft by ID rejected",
+      "ok": true
+    },
+    {
+      "name": "Cuc creates account",
+      "ok": true
+    },
+    {
+      "name": "created account has ID",
+      "ok": true
+    },
+    {
+      "name": "login qa_demo_revocation",
+      "ok": true
+    },
+    {
+      "name": "locked session revoked",
+      "ok": true
+    },
+    {
+      "name": "login qa_demo_revocation",
+      "ok": true
+    },
+    {
+      "name": "password reset revokes session",
+      "ok": true
+    },
+    {
+      "name": "login qa_demo_revocation",
+      "ok": true
+    },
+    {
+      "name": "scope update revokes session",
+      "ok": true
+    },
+    {
+      "name": "login qa_demo_revocation",
+      "ok": true
+    },
+    {
+      "name": "new scope blocks previous province",
+      "ok": true
+    },
+    {
+      "name": "deleted user revoked",
+      "ok": true
+    },
+    {
+      "name": "cuc menu count",
+      "ok": true
+    },
+    {
+      "name": "cuc dashboard full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc campaigns full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc reviews/duplicates full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc analytics full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc training-proposals full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc administrative-units full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc questions full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc users full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc guide full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc audit-logs full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc dashboard 320",
+      "ok": true,
+      "detail": {
+        "x": 320,
+        "w": 320,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc analytics 320",
+      "ok": true,
+      "detail": {
+        "x": 320,
+        "w": 320,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc dashboard 375",
+      "ok": true,
+      "detail": {
+        "x": 375,
+        "w": 375,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc analytics 375",
+      "ok": true,
+      "detail": {
+        "x": 375,
+        "w": 375,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc dashboard 390",
+      "ok": true,
+      "detail": {
+        "x": 390,
+        "w": 390,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc analytics 390",
+      "ok": true,
+      "detail": {
+        "x": 390,
+        "w": 390,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc dashboard 768",
+      "ok": true,
+      "detail": {
+        "x": 768,
+        "w": 768,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc analytics 768",
+      "ok": true,
+      "detail": {
+        "x": 768,
+        "w": 768,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc dashboard 1366",
+      "ok": true,
+      "detail": {
+        "x": 1366,
+        "w": 1366,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc analytics 1366",
+      "ok": true,
+      "detail": {
+        "x": 1366,
+        "w": 1366,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc dashboard 1440",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "cuc analytics 1440",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong menu count",
+      "ok": true
+    },
+    {
+      "name": "truong analytics full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong training-proposals full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong guide full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong direct forbidden page",
+      "ok": true
+    },
+    {
+      "name": "truong table empty feedback",
+      "ok": true
+    },
+    {
+      "name": "truong dashboard 320",
+      "ok": true,
+      "detail": {
+        "x": 320,
+        "w": 320,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong analytics 320",
+      "ok": true,
+      "detail": {
+        "x": 320,
+        "w": 320,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong dashboard 375",
+      "ok": true,
+      "detail": {
+        "x": 375,
+        "w": 375,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong analytics 375",
+      "ok": true,
+      "detail": {
+        "x": 375,
+        "w": 375,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong dashboard 390",
+      "ok": true,
+      "detail": {
+        "x": 390,
+        "w": 390,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong analytics 390",
+      "ok": true,
+      "detail": {
+        "x": 390,
+        "w": 390,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong dashboard 768",
+      "ok": true,
+      "detail": {
+        "x": 768,
+        "w": 768,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong analytics 768",
+      "ok": true,
+      "detail": {
+        "x": 768,
+        "w": 768,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong dashboard 1366",
+      "ok": true,
+      "detail": {
+        "x": 1366,
+        "w": 1366,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong analytics 1366",
+      "ok": true,
+      "detail": {
+        "x": 1366,
+        "w": 1366,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong dashboard 1440",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "truong analytics 1440",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "approved proposal twelve sections",
+      "ok": true
+    },
+    {
+      "name": "bacninh menu count",
+      "ok": true
+    },
+    {
+      "name": "bacninh analytics full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh guide full height",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh direct forbidden page",
+      "ok": true
+    },
+    {
+      "name": "bacninh table empty feedback",
+      "ok": true
+    },
+    {
+      "name": "bacninh dashboard 320",
+      "ok": true,
+      "detail": {
+        "x": 320,
+        "w": 320,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh analytics 320",
+      "ok": true,
+      "detail": {
+        "x": 320,
+        "w": 320,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh dashboard 375",
+      "ok": true,
+      "detail": {
+        "x": 375,
+        "w": 375,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh analytics 375",
+      "ok": true,
+      "detail": {
+        "x": 375,
+        "w": 375,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh dashboard 390",
+      "ok": true,
+      "detail": {
+        "x": 390,
+        "w": 390,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh analytics 390",
+      "ok": true,
+      "detail": {
+        "x": 390,
+        "w": 390,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh dashboard 768",
+      "ok": true,
+      "detail": {
+        "x": 768,
+        "w": 768,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh analytics 768",
+      "ok": true,
+      "detail": {
+        "x": 768,
+        "w": 768,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh dashboard 1366",
+      "ok": true,
+      "detail": {
+        "x": 1366,
+        "w": 1366,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh analytics 1366",
+      "ok": true,
+      "detail": {
+        "x": 1366,
+        "w": 1366,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh dashboard 1440",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "bacninh analytics 1440",
+      "ok": true,
+      "detail": {
+        "x": 1440,
+        "w": 1440,
+        "y": 0
+      }
+    },
+    {
+      "name": "mobile menu opens",
+      "ok": true
+    },
+    {
+      "name": "QR opens correct province",
+      "ok": true
+    },
+    {
+      "name": "unknown survey token unavailable",
+      "ok": true
+    },
+    {
+      "name": "login preset only fills credentials",
+      "ok": true
+    },
+    {
+      "name": "form login school menu",
+      "ok": true
+    },
+    {
+      "name": "logout clears demo session",
+      "ok": true
+    },
+    {
+      "name": "no JavaScript page errors",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "errors": []
+}

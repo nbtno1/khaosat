@@ -622,58 +622,58 @@ export default function QuestionsAdminPage() {
       </div>
 
       {/* NAVIGATION TABS */}
-      <div className="shrink-0 flex border-b border-slate-200 overflow-x-auto no-scrollbar gap-1">
+      <div className="shrink-0 flex border-b border-slate-200 overflow-x-auto no-scrollbar gap-0.5">
         <button
           onClick={() => setActiveTab("questions")}
-          className={`flex items-center gap-2 px-4 py-3 text-[16px] font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-2.5 text-[14.5px] font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
             activeTab === "questions"
               ? "border-blue-600 text-blue-700 bg-blue-50/50 rounded-t-xl"
               : "border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300"
           }`}
         >
-          <HelpCircle className="w-4 h-4" />
+          <HelpCircle className="w-4 h-4 shrink-0" />
           14 Câu hỏi & Hướng dẫn
         </button>
 
         <button
           onClick={() => setActiveTab("workgroups")}
-          className={`flex items-center gap-2 px-4 py-3 text-[16px] font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-2.5 text-[14.5px] font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
             activeTab === "workgroups"
               ? "border-blue-600 text-blue-700 bg-blue-50/50 rounded-t-xl"
               : "border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300"
           }`}
         >
-          <FolderTree className="w-4 h-4" />
-          Danh mục Nhóm Công việc ({workgroups.length})
+          <FolderTree className="w-4 h-4 shrink-0" />
+          Nhóm Công việc ({workgroups.length})
         </button>
 
         <button
           onClick={() => setActiveTab("topics")}
-          className={`flex items-center gap-2 px-4 py-3 text-[16px] font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-2.5 text-[14.5px] font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
             activeTab === "topics"
               ? "border-blue-600 text-blue-700 bg-blue-50/50 rounded-t-xl"
               : "border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300"
           }`}
         >
-          <BookOpen className="w-4 h-4" />
-          Ngân hàng Chuyên đề ({workgroups.reduce((acc, w) => acc + (w.learningTopics?.length || 0), 0)})
+          <BookOpen className="w-4 h-4 shrink-0" />
+          Chuyên đề ({workgroups.reduce((acc, w) => acc + (w.learningTopics?.length || 0), 0)})
         </button>
 
         <button
           onClick={() => setActiveTab("roles")}
-          className={`flex items-center gap-2 px-4 py-3 text-[16px] font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-2.5 text-[14.5px] font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
             activeTab === "roles"
               ? "border-blue-600 text-blue-700 bg-blue-50/50 rounded-t-xl"
               : "border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300"
           }`}
         >
-          <Award className="w-4 h-4" />
+          <Award className="w-4 h-4 shrink-0" />
           4 Vai trò & Thang Năng lực
         </button>
 
         <button
           onClick={() => setActiveTab("other")}
-          className={`flex items-center gap-2 px-4 py-3 text-[16px] font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-2.5 text-[14.5px] font-semibold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
             activeTab === "other"
               ? "border-blue-600 text-blue-700 bg-blue-50/50 rounded-t-xl"
               : "border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300"

@@ -174,6 +174,7 @@ export class UserAdminService {
     if (data.assignedProvinceCodes) user.assignedProvinceCodes = data.assignedProvinceCodes;
     if (typeof data.isActive === "boolean") user.isActive = data.isActive;
 
+    user.sessionVersion = (user.sessionVersion || 0) + 1;
     await user.save();
 
     const userObj = user.toObject();
@@ -206,6 +207,7 @@ export class UserAdminService {
       user.failedLoginAttempts = 0;
       user.lockedUntil = null;
     }
+    user.sessionVersion = (user.sessionVersion || 0) + 1;
     await user.save();
 
     return user.isActive;
@@ -230,6 +232,7 @@ export class UserAdminService {
     user.passwordHash = await bcrypt.hash(newPassword, salt);
     user.failedLoginAttempts = 0;
     user.lockedUntil = null;
+    user.sessionVersion = (user.sessionVersion || 0) + 1;
     await user.save();
   }
 

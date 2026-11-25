@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { TrainingProposalService } from "@/services/training-proposal.service";
@@ -7,6 +8,9 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const access = await authorizeAdmin(req, "proposals", "GET");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(req);
     if (!session) {
@@ -15,7 +19,7 @@ export async function GET(
 
     const { id } = await params;
     const proposal = await TrainingProposalService.getProposalById(id);
-    if (!proposal) {
+    if (!proposal || (access.session.role === "SCHOOL_VIEWER" && proposal.status !== "APPROVED")) {
       return NextResponse.json({ success: false, error: "Không tìm thấy đề xuất." }, { status: 404 });
     }
 
@@ -32,6 +36,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const access = await authorizeAdmin(req, "proposals", "PUT");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(req);
     if (!session || (session.role !== "TECHNICAL_ADMIN" && session.role !== "SYSTEM_ADMIN" && session.role !== "CONTENT_ADMIN" && session.role !== "REVIEWER")) {
@@ -63,6 +70,9 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const access = await authorizeAdmin(req, "proposals", "DELETE");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(req);
     if (!session || (session.role !== "TECHNICAL_ADMIN" && session.role !== "SYSTEM_ADMIN")) {

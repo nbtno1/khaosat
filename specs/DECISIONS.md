@@ -200,3 +200,50 @@
   4. **Bổ sung Export Raw Data (`/api/admin/export/raw-data`):** Xuất file Excel toàn bộ phản hồi thô đã mã hóa ID, tuân thủ Zero-PII, cấm tuyệt đối tài khoản địa phương truy cập.
 - **Trạng thái:** ĐÃ DUYỆT & TRIỂN KHAI HOÀN TẤT (APPROVED ngày 17/11/2026).
 
+
+
+## ADR-016: BA NHÓM QUẢN TRỊ VÀ MÔI TRƯỜNG DEMO TÁCH BIỆT
+- Phê duyệt: người dùng ngày 23/11/2026 chốt quyền theo báo cáo và yêu cầu luồng demo Cục, Trường, Bắc Ninh.
+- Quyết định: Spec 18 thay ma trận tác vụ cũ cho bản triển khai này. TECHNICAL_ADMIN toàn quyền; SCHOOL_VIEWER đọc 4 phân hệ, chỉ đề xuất APPROVED; LOCAL_COORDINATOR đọc thống kê đúng phạm vi và hướng dẫn. Không cấp export mặc định cho hai nhóm chỉ xem. Role cũ được giữ dữ liệu nhưng không còn quyền ghi quản trị; không tự ánh xạ SYSTEM_ADMIN thành Trường.
+- API luôn kiểm tra tài khoản DB đang hoạt động, role/scope và sessionVersion; cookie sai/hết hiệu lực không sinh phiên dự phòng. Scope đơn vị trống không thành ALL. DTO chỉ xem không chứa số gốc đã ẩn.
+- Database demo local riêng, seed idempotent, không tự tạo đợt qua GET; public SSR/validate-link và QR dùng DB hiện hành. Không triển khai toàn bộ vòng đời cấu hình/catalog trong lần này.
+- Đăng nhập/mật khẩu minh họa chỉ phục vụ demo; phương án xác thực chính thức tiếp tục được quyết định sau. Bản build local dùng cookie HTTP chỉ khi cờ server và URI đúng database demo; production thật vẫn Secure.
+- Hệ quả: thêm role và sessionVersion mặc định 0, cập nhật API/UI/tests; giữ nghiệp vụ khảo sát 3.3. Chi tiết tác động và nghiệm thu: Spec 18.
+
+## ADR-017 — Màn hình chỉ đọc theo vai trò và quyết định nghi trùng có căn cứ
+
+- Spec 19 bổ sung hai mục Đợt khảo sát và Rà soát nghi trùng cho Trường. Bao cáo chỉ đọc gửi danh sách trường cho phép. Đơn vị giữ quyền theo địa bàn, với hai mục chính và hướng dẫn trong ngữ cảnh.
+- Nghi trùng so theo đợt và bốn dấu hiệu. Nhóm đọc bao gồm phiếu nộp trước; quyết định tính/loại từ Cục ghi lý do. Giao diện bỏ thao tác tự giữ phiếu nộp sau.
+- Luồng đơn vị xác minh → Trường thẩm tra → Cục duyệt được trình diễn bằng ví dụ. Quyền giao/nhận ca, dữ liệu giao xuống và duyệt thay cần chốt trước khi vận hành.
+
+## ADR-018 — Trường chịu trách nhiệm chốt nghi trùng
+
+- Người dùng chốt Trường thẩm tra và chốt, Cục kiểm tra và sửa. Thay quy tắc Cục duyệt mặc định ở ADR-017.
+- Lưu lý do, thời điểm, tác nhân và trạng thái trước/sau, cùng một cập nhật có điều kiện revision. Trường chỉ chốt lần đầu. Cục có quyền sửa quyết định đã chốt và giữ lịch sử. Đơn vị chưa nhận giao ca.
+- API cũ xử lý tắt cả nhóm trả 410 cho Cục. Mỗi phiếu được chốt riêng để người xử lý thấy đối chiếu và lưu đúng căn cứ.
+
+## ADR-019 — Chia sẻ màn hình quản trị theo nghiệp vụ
+
+- Spec 21 thay cách chia màn hình của Spec 19. Trường nhận đúng sáu mục đầu từ cấu hình menu Cục, Đơn vị nhận hai mục thống kê.
+- Cùng component cho mỗi chức năng chung. Màn hình lấy hợp đồng dữ liệu theo quyền và hiển thị thao tác được cấp. Giữ DTO tối thiểu cho Trường thẩm tra và số liệu đã bảo vệ cho Trường/Đơn vị.
+- Bổ sung phạm vi đọc công bố cho danh mục và đợt khảo sát. Quyết định nghi trùng tuân theo ADR-018. Giữ schema và dữ liệu khảo sát hiện có.
+
+
+## ADR-020 — Một giao diện phân tích, một trạng thái công bố
+
+- Dùng chung sáu tab theo Spec 22. Phần chi tiết được mở trong từng tab, tránh một màn hình nội bộ riêng với trạng thái quyền hiển thị độc lập.
+- Bảo vệ dữ liệu trước khi gửi tới trình duyệt. DTO đã bảo vệ dùng cho thẻ mẫu, bảng và biểu đồ. Lý do loại tự do chỉ dùng ở bản nội bộ. Giữ hợp đồng API nội bộ mặc định cho các bên gọi hiện có.
+- Địa bàn và đợt khảo sát là phạm vi dữ liệu. Sắp xếp và lọc nhóm/vai trò trong tab chỉ thay các dòng hiển thị. Giữ schema và dữ liệu khảo sát.
+
+
+## ADR-021 — Thanh điều hướng có thể thu gọn và chú giải tại chỗ
+
+- Lưu lựa chọn thu gọn theo trình duyệt. Dùng lại cấu hình điều hướng theo vai trò ở cả hai chiều rộng. Giữ tên truy cập và dấu trang hiện hành khi chỉ hiện biểu tượng.
+- Chú giải Nội bộ, bảo vệ nhóm nhỏ và ký hiệu hiển thị nằm ngay trong màn hình Phân tích. Chỉ dùng tỷ lệ đã được máy chủ phát hành cho các thanh biểu diễn.
+
+
+## ADR-022 — Một báo cáo trong môi trường demo minh họa
+
+- Nhận diện demo bằng cờ launcher và URI cơ sở dữ liệu demo cục bộ đã cấu hình. Dùng chung điều kiện với cấu hình cookie demo.
+- Xử lý quyền và địa bàn trước khi dựng báo cáo. Bản tổng hợp của Trường và Đơn vị dùng DTO hiện hành. Quyền đọc lý do loại và quyền xuất thuộc Cục, độc lập với định dạng số đếm.
+- Hợp đồng và quy tắc bảo vệ nhóm nhỏ của môi trường dữ liệu thật tiếp tục theo ADR-020.

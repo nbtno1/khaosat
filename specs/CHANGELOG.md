@@ -419,3 +419,48 @@ Toàn bộ các thay đổi về đặc tả kỹ thuật, kiến trúc và mã 
 - Sửa responsive khảo sát/đăng nhập, vùng cuộn, giảm chuyển động, font và khả năng thao tác bằng bàn phím/trình đọc màn hình.
 - Chuẩn hóa lint và cập nhật kiểm thử hướng dẫn; không đổi runtime dependency hiện có, API, schema hoặc dữ liệu.
 - Typecheck/lint/build và 12 bộ kiểm thử qua; bằng chứng tại `specs/reviews/UI-MERGE-2026-11-19.md`.
+
+
+## ADM-DEMO-2026-11-23
+- Thêm demo ba nhóm quản trị, policy thống nhất menu/URL/API, tài khoản Trường chỉ xem và đơn vị theo địa bàn.
+- Thêm server-side publication DTO cho tiến độ/B1–B6; bảo vệ ô nhỏ/ô bổ sung/chỉ số liên quan; ngừng fallback đăng nhập hoặc số liệu tiến độ giả khi DB lỗi/trống.
+- Thêm sessionVersion và kiểm tra tài khoản hiện tại, chặn tự vô hiệu hóa/demote tài khoản Cục đang sử dụng.
+- Catalog địa bàn dùng DB trong bộ lọc báo cáo/tài khoản; SSR và validate-link lấy đúng link/schema/xã từ DB, QR ZIP/Dashboard dùng token hiện hành.
+- Thêm launcher/seed demo riêng và các bài kiểm thử quyền/scope/phiên/publication. Phương án cấp tài khoản chính thức và toàn bộ lifecycle cấu hình chưa triển khai.
+
+## TASK-027
+
+- Thêm 2 màn hình chỉ đọc cho Trường; đơn vị có Tổng quan và B1–B6, với trợ giúp trong nội dung.
+- Cải tiến chọn/bảo toàn tỉnh, đọc B3 trên điện thoại, và điều hướng 12 phần của đề xuất đã duyệt.
+- So sánh nghi trùng bao gồm phiếu sớm hơn trong đợt, giữ toàn bộ phiếu khi cập nhật trạng thái và ghi căn cứ.
+
+## TASK-028
+
+- Thêm hồ sơ thẩm tra giới hạn cho Trường, chốt tính hoặc loại với lý do. Cục có thao tác sửa và xem lịch sử.
+- Lưu quyết định và lịch sử trong cùng bản ghi, từ chối dữ liệu màn hình cũ. Giữ phiếu đã loại để đối soát. Hai nhóm demo được seed thêm bằng thao tác chỉ chèn.
+
+## TASK-029
+
+- Trường dùng chung sáu màn hình đầu của Cục. Bắc Ninh dùng chung Tổng quan và Phân tích theo phạm vi được cấp.
+- Bổ sung tra cứu Tỉnh/Xã và trạng thái địa bàn theo đợt cho Trường. Bàn rà soát dùng chung hộp đối chiếu, chốt và lịch sử với thao tác theo quyền.
+- Dùng chung danh sách đề xuất, mẫu 12 mục và bảng B1–B6. Giữ phân tích chuyên sâu và xuất dữ liệu cho Cục.
+
+
+## TASK-030
+
+- Thay hai giao diện Phân tích song song bằng sáu tab dùng chung. Thêm bối cảnh mẫu B1, bốn trạng thái B2, chi tiết theo dòng B3 và cách đọc phù hợp với B4, B5, B6.
+- Dùng phạm vi đợt và địa bàn khi đọc hoặc xuất số liệu. Xem bản đã bảo vệ trên cùng trang. Lý do loại chỉ có trong bản nội bộ.
+- Bàn giao file giới thiệu quản trị tự chứa, có kịch bản họp và ảnh chụp ba vai trò.
+
+
+## TASK-031
+
+- Nhấn rõ mẫu B1, trạng thái B2, tỷ lệ dưới chuẩn B3, mốc sáu tháng B4, nhóm khó khăn B5 và các hình thức học B6.
+- Thêm thanh điều hướng thu gọn trên desktop, có tên hành động và lựa chọn lưu trong trình duyệt. Menu điện thoại và giải thích dùng hộp thoại hỗ trợ Escape.
+- Đồng bộ ảnh và chú giải chế độ số liệu trong file giới thiệu quản trị hiện có.
+
+
+## TASK-032
+
+- Demo dùng một cách xem B1–B6, với số tổng hợp đầy đủ trong địa bàn và đợt. Đồng bộ Tổng quan, chỉ số nghi trùng, hướng dẫn và Xuất Excel 6 bảng.
+- Bổ sung prompt Antigravity có yêu cầu nộp một file rà soát. Cập nhật file giới thiệu cuộc họp và ảnh minh họa từ demo.

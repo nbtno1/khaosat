@@ -1,10 +1,15 @@
 import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
-import { SurveyResponse, ISurveyResponse, ReviewStatus } from "@/models/SurveyResponse";
-import { AuditLog } from "@/models/AuditLog";
+import { SurveyResponse, type ISurveyResponse, type ReviewStatus, type StoredReviewDecision } from "@/models/SurveyResponse";
+import type { DuplicateDecision, DuplicateReviewerRole, ReviewHistoryEntry } from "@/lib/duplicate-review-contract";
+
+export class DuplicateDecisionError extends Error {
+  constructor(readonly status: 400 | 403 | 404 | 409, message: string) { super(message); }
+}
 
 export interface DuplicateGroupItem {
   duplicateGroupId: string;
+  campaignId: string;
   businessHash: string;
   count: number;
   provinceCode: string;
@@ -19,12 +24,15 @@ export interface DuplicateGroupItem {
     _id: string;
     submittedAt: Date;
     reviewStatus: ReviewStatus;
+    reviewedAt?: Date | null;
+    reviewRevision?: number;
+    reviewHistory?: ReviewHistoryEntry[];
     exclusionReason?: string | null;
     isOutOfScope: boolean;
     part1: any;
     part2: any;
     part3: any[];
-    part4: any;
+    part4: ISurveyResponse["part4"];
   }>;
 }
 
@@ -53,34 +61,34 @@ export class DuplicateDetectionService {
     if (filter.provinceCode) {
       matchQuery["part1.provinceCode"] = filter.provinceCode;
     }
-    if (filter.reviewStatus && filter.reviewStatus !== "ALL") {
-      matchQuery.reviewStatus = filter.reviewStatus;
+    // Find flagged groups first, then include earlier submissions in the same campaign.
+    const candidates = await SurveyResponse.find(matchQuery).select('campaignId businessHash').lean();
+    const matchGroups = new Map<string, { campaignId: Types.ObjectId; businessHash: string }>();
+    for (const { campaignId, businessHash } of candidates) {
+      matchGroups.set(String(campaignId) + ':' + businessHash, { campaignId, businessHash });
     }
-
-    // Lấy tất cả các phản hồi nghi trùng
-    const responses = await SurveyResponse.find(matchQuery)
-      .sort({ submittedAt: 1 })
-      .lean();
-
-    // Nhóm theo businessHash
-    const groupMap = new Map<string, any[]>();
-    for (const r of responses) {
-      const hash = r.businessHash;
-      if (!groupMap.has(hash)) {
-        groupMap.set(hash, []);
-      }
-      groupMap.get(hash)!.push(r);
+    if (!matchGroups.size) return [];
+    const responses = await SurveyResponse.find({ $or: [...matchGroups.values()] })
+      .sort({ submittedAt: 1, _id: 1 }).lean();
+    const groupMap = new Map<string, typeof responses>();
+    for (const response of responses) {
+      const key = String(response.campaignId) + ':' + response.businessHash;
+      const members = groupMap.get(key) ?? [];
+      members.push(response);
+      groupMap.set(key, members);
     }
 
     const result: DuplicateGroupItem[] = [];
 
-    for (const [hash, resList] of groupMap.entries()) {
+    for (const resList of groupMap.values()) {
+      if (filter.reviewStatus && filter.reviewStatus !== 'ALL' && !resList.some(item => item.reviewStatus === filter.reviewStatus)) continue;
       const first = resList[0];
-      const gId = first.duplicateGroupId || first._id.toString();
+      const gId = first._id.toString();
 
       result.push({
         duplicateGroupId: gId,
-        businessHash: hash,
+        campaignId: String(first.campaignId),
+        businessHash: first.businessHash,
         count: resList.length,
         provinceCode: first.part1?.provinceCode || "",
         provinceName: first.part1?.provinceName || "",
@@ -90,10 +98,16 @@ export class DuplicateDetectionService {
         agencyName: first.part1?.agencyName || "",
         positionCode: first.part1?.positionCode || "",
         positionTitle: first.part1?.positionTitle || "",
-        responses: resList.map((r: any) => ({
+        responses: resList.map((r) => ({
           _id: r._id.toString(),
           submittedAt: r.submittedAt,
           reviewStatus: r.reviewStatus,
+          reviewedAt: r.reviewedAt,
+          reviewRevision: r.reviewRevision ?? 0,
+          reviewHistory: (r.reviewHistory ?? []).map(entry => ({
+            actorRole: entry.actorRole, previousStatus: entry.previousStatus, decision: entry.decision,
+            at: entry.at.toISOString(), reason: entry.reason,
+          })),
           exclusionReason: r.exclusionReason,
           isOutOfScope: r.isOutOfScope,
           part1: r.part1,
@@ -107,112 +121,51 @@ export class DuplicateDetectionService {
     return result;
   }
 
-  /**
-   * Ra quyết định thẩm tra cho một phiếu cụ thể (VALID hoặc EXCLUDED)
-   */
   static async makeDecision(
     responseId: string,
-    decision: "VALID" | "EXCLUDED",
+    decision: DuplicateDecision,
     reason: string,
-    reviewerUser?: { id: string; username: string }
-  ): Promise<ISurveyResponse> {
+    reviewer: { id: string; role: DuplicateReviewerRole },
+    expectedRevision: number,
+  ) {
+    if (!reason.trim() || reason.length > 500) throw new DuplicateDecisionError(400, 'Vui lòng ghi căn cứ thẩm tra, tối đa 500 ký tự.');
     await connectToDatabase();
+    const response = await SurveyResponse.findById(responseId).select('campaignId businessHash reviewStatus reviewedAt reviewRevision').lean();
+    if (!response) throw new DuplicateDecisionError(404, 'Không tìm thấy phiếu.');
 
-    const response = await SurveyResponse.findById(responseId);
-    if (!response) {
-      throw new Error(`Không tìm thấy phiếu khảo sát có ID: ${responseId}`);
+    const group = { campaignId: response.campaignId, businessHash: response.businessHash };
+    const [numberOfMembers, hasFlag] = await Promise.all([
+      SurveyResponse.countDocuments(group).limit(2),
+      SurveyResponse.exists({ ...group, isSuspectedDuplicate: true }),
+    ]);
+    if (numberOfMembers < 2 || !hasFlag) throw new DuplicateDecisionError(404, 'Phiếu không thuộc nhóm nghi trùng có đủ phiếu đối chiếu.');
+
+    const revision = response.reviewRevision ?? 0;
+    const override = Boolean(response.reviewedAt);
+    if (revision !== expectedRevision) throw new DuplicateDecisionError(409, 'Quyết định vừa thay đổi. Tải lại trước khi xử lý.');
+    if (override && reviewer.role !== 'TECHNICAL_ADMIN') {
+      throw new DuplicateDecisionError(403, 'Phiếu đã chốt. Chỉ Cục CNTT có quyền sửa quyết định.');
+    }
+    if (override && decision === response.reviewStatus) {
+      throw new DuplicateDecisionError(409, 'Quyết định mới trùng với quyết định đã lưu.');
     }
 
-    const previousStatus = response.reviewStatus;
-    response.reviewStatus = decision;
-    response.exclusionReason = decision === "EXCLUDED" ? reason : null;
-    response.reviewedAt = new Date();
-    if (reviewerUser?.id) {
-      response.reviewedBy = new Types.ObjectId(reviewerUser.id);
-    }
-
-    await response.save();
-
-    // Ghi nhận Audit Log
-    if (reviewerUser) {
-      try {
-        await AuditLog.create({
-          userId: new Types.ObjectId(reviewerUser.id),
-          username: reviewerUser.username,
-          action: "REVIEW_DUPLICATE_DECISION",
-          targetResource: `SurveyResponse/${responseId}`,
-          details: {
-            decision,
-            reason,
-            previousStatus,
-            businessHash: response.businessHash,
-            communeCode: response.part1?.communeCode,
-          },
-        });
-      } catch (err) {
-        console.warn("Could not write AuditLog:", err);
-      }
-    }
-
-    return response;
-  }
-
-  /**
-   * Xử lý giải quyết cả nhóm nghi trùng (Giữ 1 phiếu hợp lệ, loại trừ các phiếu còn lại)
-   */
-  static async resolveGroup(
-    businessHash: string,
-    keepResponseId: string,
-    exclusionReason: string,
-    reviewerUser?: { id: string; username: string }
-  ): Promise<{ validId: string; excludedCount: number }> {
-    await connectToDatabase();
-
-    // 1. Đặt phiếu được chọn thành VALID
-    await SurveyResponse.findByIdAndUpdate(keepResponseId, {
-      reviewStatus: "VALID",
-      exclusionReason: null,
-      reviewedAt: new Date(),
-      reviewedBy: reviewerUser?.id ? new Types.ObjectId(reviewerUser.id) : null,
-    });
-
-    // 2. Đặt các phiếu khác cùng businessHash thành EXCLUDED
-    const excludeResult = await SurveyResponse.updateMany(
-      {
-        businessHash,
-        _id: { $ne: new Types.ObjectId(keepResponseId) },
-      },
-      {
-        reviewStatus: "EXCLUDED",
-        exclusionReason,
-        reviewedAt: new Date(),
-        reviewedBy: reviewerUser?.id ? new Types.ObjectId(reviewerUser.id) : null,
-      }
-    );
-
-    // Ghi Audit Log
-    if (reviewerUser) {
-      try {
-        await AuditLog.create({
-          userId: new Types.ObjectId(reviewerUser.id),
-          username: reviewerUser.username,
-          action: "RESOLVE_DUPLICATE_GROUP",
-          targetResource: `DuplicateGroup/${businessHash}`,
-          details: {
-            keptResponseId: keepResponseId,
-            excludedCount: excludeResult.modifiedCount,
-            reason: exclusionReason,
-          },
-        });
-      } catch (err) {
-        console.warn("Could not write AuditLog:", err);
-      }
-    }
-
-    return {
-      validId: keepResponseId,
-      excludedCount: excludeResult.modifiedCount,
+    const entry: StoredReviewDecision = {
+      actorId: new Types.ObjectId(reviewer.id), actorRole: reviewer.role, previousStatus: response.reviewStatus,
+      decision, reason: reason.trim(), at: new Date(),
     };
+    const revisionFilter = revision === 0
+      ? { $or: [{ reviewRevision: 0 }, { reviewRevision: { $exists: false } }] }
+      : { reviewRevision: revision };
+    const updated = await SurveyResponse.updateOne({
+      _id: response._id, ...revisionFilter, ...(reviewer.role === 'SCHOOL_VIEWER' ? { reviewedAt: null } : {}),
+    }, {
+      $set: { reviewStatus: decision, reviewedAt: entry.at, reviewedBy: entry.actorId, exclusionReason: decision === 'EXCLUDED' ? entry.reason : null },
+      $inc: { reviewRevision: 1 },
+      $push: { reviewHistory: entry },
+    }, { runValidators: true });
+    if (updated.modifiedCount !== 1) throw new DuplicateDecisionError(409, 'Quyết định vừa thay đổi. Tải lại trước khi xử lý.');
+    return { entry, override, revision: revision + 1 };
   }
 
   /**

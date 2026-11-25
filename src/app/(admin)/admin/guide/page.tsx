@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import {useAdminSession} from "@/components/admin/AdminSession";
+import {ReadOnlyGuide} from "@/components/admin/ReadOnlyGuide";
 import {
   BookOpen,
   Printer,
@@ -32,7 +34,8 @@ import {
 } from "lucide-react";
 import { DynamicGuideData, SoftwareModuleGuide } from "@/services/system-guide.service";
 
-export default function UserGuidePage() {
+export default function UserGuidePage(){const user=useAdminSession();return user.role==="TECHNICAL_ADMIN"?<TechnicalUserGuide/>:<ReadOnlyGuide/>;}
+function TechnicalUserGuide() {
   const [guideData, setGuideData] = useState<DynamicGuideData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeAudience, setActiveAudience] = useState<"ADMIN_OPERATOR" | "SURVEY_RESPONDENT">("ADMIN_OPERATOR");

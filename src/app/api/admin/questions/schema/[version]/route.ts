@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { SurveyQuestionsAdminService } from "@/services/survey-questions-admin.service";
@@ -8,6 +9,9 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ version: string }> }
 ) {
+  const access = await authorizeAdmin(_request, "questions", "GET");
+  if (!access.ok) return access.response;
+
   try {
     const { version } = await params;
     const schema = await SurveyQuestionsAdminService.getSchemaByVersion(version);
@@ -36,6 +40,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ version: string }> }
 ) {
+  const access = await authorizeAdmin(request, "questions", "PUT");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
     if (

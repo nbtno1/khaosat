@@ -1,3 +1,4 @@
+import mongooseForTestCleanup from "mongoose";
 import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
@@ -101,7 +102,7 @@ async function runGuideModuleTests() {
   console.log("=======================================================");
 }
 
-runGuideModuleTests().catch((err) => {
+runGuideModuleTests().finally(()=>mongooseForTestCleanup.disconnect()).catch((err) => {
   console.error("LỖI KIỂM THỬ GUIDE MODULE:", err);
   process.exit(1);
 });

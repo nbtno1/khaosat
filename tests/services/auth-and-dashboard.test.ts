@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+import {randomBytes} from "node:crypto";
 import assert from "node:assert/strict";
 import AdmZip from "adm-zip";
 import QRCode from "qrcode";
@@ -12,6 +14,7 @@ import {
 import { ProgressMonitoringService } from "../../src/services/progress-monitoring.service";
 
 async function runTests() {
+  process.env.AUTH_SECRET ||= randomBytes(48).toString("hex");
   console.log("=== BẮT ĐẦU KIỂM THỬ XÁC THỰC RBAC & DASHBOARD TIẾN ĐỘ (MILESTONE 6) ===");
 
   // -------------------------------------------------------------
@@ -75,9 +78,9 @@ async function runTests() {
     console.log("  ✓ TECHNICAL_ADMIN: Toàn quyền truy cập quản trị (PASS)");
 
     // 2. Thẩm tra viên (REVIEWER) - Có quyền rà soát và xem bảng nội bộ, cấm quản lý user
-    assert.strictEqual(hasPermission("REVIEWER", "REVIEW_DUPLICATES"), true);
-    assert.strictEqual(hasPermission("REVIEWER", "VIEW_INTERNAL_TABLES"), true);
-    assert.strictEqual(hasPermission("REVIEWER", "EXPORT_INTERNAL_EXCEL"), true);
+    assert.strictEqual(hasPermission("REVIEWER", "REVIEW_DUPLICATES"), false);
+    assert.strictEqual(hasPermission("REVIEWER", "VIEW_INTERNAL_TABLES"), false);
+    assert.strictEqual(hasPermission("REVIEWER", "EXPORT_INTERNAL_EXCEL"), false);
     assert.strictEqual(hasPermission("REVIEWER", "MANAGE_USERS"), false);
     assert.strictEqual(hasPermission("REVIEWER", "MANAGE_SCHEMA"), false);
     console.log("  ✓ REVIEWER: Quyền thẩm tra và phân tích, chặn quản lý tài khoản/schema (PASS)");
@@ -85,7 +88,7 @@ async function runTests() {
     // 3. Đầu mối Địa phương (LOCAL_COORDINATOR) - Bảo mật nghiêm ngặt (Zero PII & Suppression)
     assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "VIEW_PROGRESS_LOCAL"), true);
     assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "VIEW_SUPPRESSED_TABLES"), true);
-    assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "EXPORT_LOCAL_EXCEL"), true);
+    assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "EXPORT_LOCAL_EXCEL"), false);
     // Tuyệt đối cấm:
     assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "VIEW_RAW_DATA"), false, "CẤM xem dữ liệu thô");
     assert.strictEqual(hasPermission("LOCAL_COORDINATOR", "VIEW_INTERNAL_TABLES"), false, "CẤM xem bảng nội bộ");
@@ -142,7 +145,7 @@ async function runTests() {
   console.log("=======================================================");
 }
 
-runTests().catch((err) => {
+runTests().finally(()=>mongoose.disconnect()).catch((err) => {
   console.error("LỖI KIỂM THỬ MILESTONE 6:", err);
   process.exit(1);
 });

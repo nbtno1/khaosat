@@ -6,9 +6,19 @@ import { Download, Search, RefreshCw } from "lucide-react";
 import { ProgressCharts } from "@/components/admin/ProgressCharts";
 import { ProgressSummary } from "@/services/progress-monitoring.service";
 import { Select } from "@/components/common/Select";
+import {useAdminSession} from "@/components/admin/AdminSession";
+import type { SafeProgressReport } from "@/lib/report-types";
+
+const isPublished = (n: string) => /^\d+(?:[.,]\d+)*$/.test(n);
+const numberInReport = (n: string) => Number(n.replace(/[.,]/g, ""));
+const progressRate = (n: string) => n.endsWith("%") ? Number(n.slice(0, -1).replace(",", ".")) : null;
+const display = (n: string) => n.startsWith("Ẩn") ? "Ẩn" : n;
 
 export default function AdminDashboardPage() {
-  const [data, setData] = useState<ProgressSummary | null>(null);
+  const user = useAdminSession();
+  const canManage = user.role === "TECHNICAL_ADMIN";
+  const canReview = user.role !== "LOCAL_COORDINATOR";
+  const [data, setData] = useState<ProgressSummary | SafeProgressReport | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -38,23 +48,43 @@ export default function AdminDashboardPage() {
     fetchProgress();
   }, []);
 
-  const filteredProvinces = (data?.provinces || []).filter((p) => {
-    const matchSearch =
-      p.provinceName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.provinceCode.includes(searchQuery);
-
-    if (statusFilter === "ALL") return matchSearch;
-    return matchSearch && p.status === statusFilter;
+  const report = data && "kind" in data ? data : null;
+  const internal = data && !("kind" in data) ? data : null;
+  const received = report?.summary[0]?.value ?? internal?.totalSubmissions.toLocaleString("vi-VN") ?? "—";
+  const valid = report?.summary[1]?.value ?? internal?.totalValid.toLocaleString("vi-VN") ?? "—";
+  const pending = report?.summary[2]?.value ?? internal?.totalPendingReview.toLocaleString("vi-VN") ?? "—";
+  const excluded = report?.summary[3]?.value ?? "—";
+  const communes = internal?.totalCommunesSurveyed.toLocaleString("vi-VN") ?? "—";
+  const rows = internal?.provinces.map(p => ({
+    provinceCode: p.provinceCode, provinceName: p.provinceName, received: String(p.totalSubmissions),
+    valid: String(p.validSubmissions), target: p.targetRespondents, communes: p.communesSurveyed,
+    rate: p.completionRate, completion: p.completionRate + "%", status: p.status, surveyToken: p.surveyToken,
+  })) ?? (report?.provinces ?? []).map(p => {
+    const rate = progressRate(p.completion);
+    return {
+      provinceCode: p.code, provinceName: p.name, received: p.received, valid: p.valid,
+      target: null, communes: null, rate, completion: p.completion,
+      status: rate === null ? null : rate >= 100 ? "COMPLETED" : p.received === "0" ? "NOT_STARTED" : "IN_PROGRESS",
+      surveyToken: null,
+    };
   });
-
-  const validRate =
-    data && data.totalSubmissions > 0
-      ? Math.round((data.totalValid / data.totalSubmissions) * 100)
-      : 0;
-  const ringDash = Math.round((validRate / 100) * 126);
+  const search = searchQuery.trim().toLocaleLowerCase("vi-VN");
+  const filteredProvinces = rows.filter(p => (
+    (p.provinceName.toLocaleLowerCase("vi-VN").includes(search) || p.provinceCode.includes(search)) &&
+    (statusFilter === "ALL" || p.status === statusFilter)
+  ));
+  const topProvinces = internal?.topProvinces ?? rows
+    .filter(p => isPublished(p.received) && numberInReport(p.received) > 0)
+    .map(p => ({ name: p.provinceName, submissions: numberInReport(p.received) }))
+    .sort((a, b) => b.submissions - a.submissions)
+    .slice(0, 5);
+  const validRate = isPublished(received) && isPublished(valid) && numberInReport(received) > 0
+    ? Math.round(numberInReport(valid) / numberInReport(received) * 100) : null;
+  const ringDash = Math.round(((validRate ?? 0) / 100) * 126);
+  const ReviewCard = canReview ? Link : "div";
 
   return (
-    <div className="h-full flex flex-col px-5 sm:px-8 pt-5 pb-4 max-w-[1440px] w-full mx-auto overflow-hidden gap-4 sm:gap-5">
+    <div className="h-full flex flex-col px-5 sm:px-8 pt-5 pb-4 max-w-[1440px] w-full mx-auto overflow-y-auto sm:overflow-hidden gap-4 sm:gap-5">
       {/* 1. Page Header */}
       <div className="shrink-0 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
@@ -62,18 +92,19 @@ export default function AdminDashboardPage() {
             Tổng quan tiến độ khảo sát
           </h1>
           <p className="text-[15px] text-slate-500 mt-1">
-            Theo dõi tiếp nhận phiếu tại 34 tỉnh, thành phố và 3.321 xã, phường trên toàn quốc.
+            {canManage ? "Theo dõi tiếp nhận phiếu tại 34 tỉnh, thành phố và 3.321 xã, phường trên toàn quốc." : (report?.scope || user.organization) + (report && !report.isDemo ? " · Số liệu đã bảo vệ nhóm nhỏ" : "")}
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-end">
-          <Link
+          {canManage && <Link
             href="/admin/campaigns"
             className="h-[44px] px-4.5 rounded-[10px] civic-btn-primary inline-flex items-center gap-2 text-[15px] font-semibold"
           >
             <Download className="w-[17px] h-[17px]" />
             <span>Tải 34 Mã QR</span>
-          </Link>
+          </Link>}
+          {!canManage && <Link href="/admin/guide" className="inline-flex min-h-11 items-center rounded-[10px] border border-slate-300 bg-white px-4 text-[15px] font-semibold text-[#12457a]">Cách đọc kết quả</Link>}
 
           <button
             type="button"
@@ -96,7 +127,7 @@ export default function AdminDashboardPage() {
           <div>
             <div className="text-[14.5px] font-semibold text-slate-500">Phiếu đã tiếp nhận</div>
             <div className="text-[32px] sm:text-[36px] font-bold text-[#0e1c2e] leading-tight mt-1 tabular-nums tracking-[-0.03em]">
-              {(data?.totalSubmissions || 0).toLocaleString()}
+              {display(received)}
             </div>
           </div>
           <svg className="hidden sm:block shrink-0" width="72" height="40" viewBox="0 0 78 42" fill="none" aria-hidden="true">
@@ -118,10 +149,10 @@ export default function AdminDashboardPage() {
           <div>
             <div className="text-[14.5px] font-semibold text-slate-500">Phiếu hợp lệ</div>
             <div className="text-[32px] sm:text-[36px] font-bold text-[#12633c] leading-tight mt-1 tabular-nums tracking-[-0.03em]">
-              {(data?.totalValid || 0).toLocaleString()}
+              {display(valid)}
             </div>
           </div>
-          <svg className="hidden sm:block shrink-0" width="48" height="48" viewBox="0 0 50 50" aria-hidden="true">
+          {validRate !== null && <svg className="hidden sm:block shrink-0" width="48" height="48" viewBox="0 0 50 50" aria-hidden="true">
             <circle cx="25" cy="25" r="20" fill="none" stroke="#e2f3ea" strokeWidth="5" />
             <circle
               cx="25"
@@ -137,11 +168,11 @@ export default function AdminDashboardPage() {
             <text x="25" y="29" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#12633c">
               {validRate}%
             </text>
-          </svg>
+          </svg>}
         </div>
 
         {/* Card 3: Cần rà soát trùng */}
-        <Link
+        <ReviewCard
           href="/admin/reviews/duplicates"
           className="civic-kpi relative rounded-[14px] px-5 py-4 flex items-center justify-between gap-3 overflow-hidden hover:border-amber-400 group"
         >
@@ -151,23 +182,23 @@ export default function AdminDashboardPage() {
               Cần rà soát trùng
             </div>
             <div className="text-[32px] sm:text-[36px] font-bold text-[#a14a07] leading-tight mt-1 tabular-nums tracking-[-0.03em]">
-              {(data?.totalPendingReview || 0).toLocaleString()}
+              {display(pending)}
             </div>
           </div>
           <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 text-[13px] font-semibold shrink-0">
             <span className="w-2 h-2 rounded-full bg-amber-500" />
-            {(data?.totalPendingReview || 0) > 0 ? "Chờ duyệt" : "Ổn định"}
+            {isPublished(pending) && numberInReport(pending) > 0 ? "Chờ duyệt" : pending === "0" ? "Ổn định" : "Theo phạm vi"}
           </span>
-        </Link>
+        </ReviewCard>
 
         {/* Card 4: Xã đã có phiếu */}
         <div className="civic-kpi relative rounded-[14px] px-5 py-4 flex items-center justify-between gap-3 overflow-hidden">
           <span className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#3730a3] to-[#6366f1]" />
           <div>
-            <div className="text-[14.5px] font-semibold text-slate-500">Xã đã có phiếu</div>
+            <div className="text-[14.5px] font-semibold text-slate-500">{canManage ? "Xã đã có phiếu" : "Đã loại trừ"}</div>
             <div className="text-[32px] sm:text-[36px] font-bold text-[#0e1c2e] leading-tight mt-1 tabular-nums tracking-[-0.03em]">
-              {(data?.totalCommunesSurveyed || 0).toLocaleString()}
-              <span className="text-[15px] font-medium text-slate-400 ml-1">/ 3.321</span>
+              {display(canManage ? communes : excluded)}
+              {canManage && <span className="text-[15px] font-medium text-slate-400 ml-1">/ 3.321</span>}
             </div>
           </div>
           <svg className="hidden sm:block shrink-0" width="54" height="34" viewBox="0 0 58 36" aria-hidden="true">
@@ -181,7 +212,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* 3. Data Workspace Panel (Zero-Page-Scroll, internal table scroll) */}
-      <div className="flex-1 min-h-0 civic-panel rounded-[16px] flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-[19rem] sm:min-h-0 civic-panel rounded-[16px] flex flex-col overflow-hidden">
         {/* Toolbar with Modern Underline Tabs */}
         <div className="shrink-0 px-5 sm:px-6 min-h-[62px] border-b border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-3 py-2 md:py-0 bg-gradient-to-b from-white to-[#fbfcfe]">
           <div className="flex items-center gap-6 h-[46px] md:h-[62px]">
@@ -226,18 +257,18 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="relative flex-1 sm:w-[270px]">
+            <div className="relative flex-1 min-w-0 sm:w-[270px]">
               <Search className="w-[18px] h-[18px] absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="Tìm tỉnh, thành phố..."
+                placeholder="Tìm tỉnh, thành phố..." aria-label="Tìm tỉnh, thành phố"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full h-[42px] pl-10 pr-3.5 rounded-[10px] border-[1.5px] border-slate-300 bg-[#f8fafc] hover:bg-white focus:bg-white text-[15px] text-[#0e1c2e] focus:outline-none focus:border-[#12457a] focus:ring-4 focus:ring-[#12457a]/12 transition-all"
               />
             </div>
 
-            <div className="w-48 sm:w-52">
+            <div className="w-36 sm:w-52">
               <Select
                 sizeVariant="sm"
                 value={statusFilter}
@@ -273,8 +304,8 @@ export default function AdminDashboardPage() {
               <thead className="sticky top-0 bg-[#f4f7fb] z-10 text-slate-600 text-[14.5px] font-bold border-b border-slate-200">
                 <tr>
                   <th className="py-3.5 px-6 whitespace-nowrap">Tỉnh, thành phố</th>
-                  <th className="py-3.5 px-5 text-right whitespace-nowrap">Số xã nộp</th>
-                  <th className="py-3.5 px-5 text-right whitespace-nowrap">Phiếu / Chỉ tiêu</th>
+                  <th className="py-3.5 px-5 text-right whitespace-nowrap">{canManage ? "Số xã nộp" : "Phiếu hợp lệ"}</th>
+                  <th className="py-3.5 px-5 text-right whitespace-nowrap">{canManage ? "Phiếu / Chỉ tiêu" : "Phiếu đã tiếp nhận"}</th>
                   <th className="py-3.5 px-6 whitespace-nowrap">Tiến độ thu thập</th>
                   <th className="py-3.5 px-5 whitespace-nowrap">Trạng thái</th>
                   <th className="py-3.5 px-6 text-right whitespace-nowrap">Thao tác</th>
@@ -297,31 +328,31 @@ export default function AdminDashboardPage() {
                         {prov.provinceName}
                       </td>
                       <td className="py-3.5 px-5 text-right tabular-nums text-slate-700 whitespace-nowrap">
-                        {prov.communesSurveyed}
+                        {canManage ? prov.communes : display(prov.valid)}
                       </td>
                       <td className="py-3.5 px-5 text-right tabular-nums whitespace-nowrap">
-                        <strong className="font-semibold text-[#0e1c2e]">{prov.totalSubmissions}</strong>
-                        <span className="text-slate-400"> / {prov.targetRespondents}</span>
+                        <strong className="font-semibold text-[#0e1c2e]">{display(prov.received)}</strong>
+                        {prov.target !== null && <span className="text-slate-400"> / {prov.target}</span>}
                       </td>
                       <td className="py-3.5 px-6 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <div className="w-28 bg-[#e8eef5] rounded-full h-2 overflow-hidden">
+                          <div aria-hidden="true" className={`w-28 bg-[#e8eef5] rounded-full h-2 overflow-hidden ${prov.rate === null ? "invisible" : ""}`}>
                             <div
                               className={`h-full rounded-full transition-all duration-300 ${
-                                prov.completionRate >= 100
+                                (prov.rate ?? 0) >= 100
                                   ? "bg-emerald-600"
                                   : "bg-gradient-to-r from-[#0f3d6e] to-[#2563eb]"
                               }`}
-                              style={{ width: `${Math.min(100, prov.completionRate)}%` }}
+                              style={{ width: `${Math.min(100, prov.rate ?? 0)}%` }}
                             />
                           </div>
                           <span className="text-[15px] font-semibold text-slate-700 w-11 text-right tabular-nums">
-                            {prov.completionRate}%
+                            {display(prov.completion)}
                           </span>
                         </div>
                       </td>
                       <td className="py-3.5 px-5 whitespace-nowrap">
-                        {prov.status === "COMPLETED" ? (
+                        {prov.status === null ? <span className="text-slate-500">Ẩn</span> : prov.status === "COMPLETED" ? (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[14px] font-semibold bg-emerald-50 text-emerald-800">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                             Đạt chỉ tiêu
@@ -345,7 +376,7 @@ export default function AdminDashboardPage() {
                         >
                           Báo cáo
                         </Link>
-                        <span className="mx-2.5 text-slate-300">·</span>
+                        {prov.surveyToken && <><span className="mx-2.5 text-slate-300">·</span>
                         <a
                           href={`/khao-sat/${prov.surveyToken}`}
                           target="_blank"
@@ -353,7 +384,7 @@ export default function AdminDashboardPage() {
                           className="text-[#12457a] hover:underline"
                         >
                           Mở phiếu
-                        </a>
+                        </a></>}
                       </td>
                     </tr>
                   ))
@@ -368,8 +399,8 @@ export default function AdminDashboardPage() {
           <div className="flex-1 min-h-0 overflow-y-auto p-6">
             {data ? (
               <ProgressCharts
-                dailyTimeline={data.dailyTimeline}
-                topProvinces={data.topProvinces}
+                dailyTimeline={internal?.dailyTimeline ?? null}
+                topProvinces={topProvinces}
               />
             ) : (
               <div className="h-full flex items-center justify-center text-slate-400 text-[15.5px]">
@@ -385,8 +416,8 @@ export default function AdminDashboardPage() {
             <div className="lg:col-span-5 h-full overflow-y-auto pr-1">
               {data && (
                 <ProgressCharts
-                  dailyTimeline={data.dailyTimeline}
-                  topProvinces={data.topProvinces}
+                  dailyTimeline={internal?.dailyTimeline ?? null}
+                  topProvinces={topProvinces}
                 />
               )}
             </div>
@@ -406,18 +437,18 @@ export default function AdminDashboardPage() {
                       <tr key={prov.provinceCode} className="hover:bg-[#f5f9ff] transition-colors">
                         <td className="py-3 px-4 font-semibold text-[#0e1c2e]">{prov.provinceName}</td>
                         <td className="py-3 px-4 text-right font-semibold text-[#12457a] tabular-nums">
-                          {prov.totalSubmissions}
+                          {display(prov.received)}
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2.5">
-                            <div className="flex-1 bg-[#e8eef5] rounded-full h-2 overflow-hidden">
+                            <div aria-hidden="true" className={`flex-1 bg-[#e8eef5] rounded-full h-2 overflow-hidden ${prov.rate === null ? "invisible" : ""}`}>
                               <div
                                 className="bg-gradient-to-r from-[#0f3d6e] to-[#2563eb] h-full rounded-full"
-                                style={{ width: `${Math.min(100, prov.completionRate)}%` }}
+                                style={{ width: `${Math.min(100, prov.rate ?? 0)}%` }}
                               />
                             </div>
                             <span className="text-[14px] font-semibold text-slate-600 w-10 text-right tabular-nums">
-                              {prov.completionRate}%
+                              {display(prov.completion)}
                             </span>
                           </div>
                         </td>

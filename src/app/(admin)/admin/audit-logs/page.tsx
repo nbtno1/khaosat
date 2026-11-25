@@ -475,18 +475,18 @@ export default function AuditLogsPage() {
       {/* 4. MAIN DATA WORKSPACE (FLEX-1 MIN-H-0 OVERFLOW-HIDDEN) */}
       <div className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col overflow-hidden">
         {/* Scrollable Table Area */}
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          <table className="w-full text-left text-[15px] border-collapse">
-            <thead className="sticky top-0 bg-[#f4f7fb] text-slate-700 font-extrabold uppercase text-[13.5px] tracking-wider border-b border-slate-200 z-10">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto">
+          <table className="w-full text-left text-[14.5px] border-collapse">
+            <thead className="sticky top-0 bg-[#f4f7fb] text-slate-700 font-extrabold uppercase text-[13px] tracking-wider border-b border-slate-200 z-10">
               <tr>
-                <th className="py-2.5 px-3 whitespace-nowrap">Thời gian</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">Người thao tác</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">Phân hệ</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">Hành động</th>
-                <th className="py-2.5 px-3">Chi tiết & Mô tả</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">IP & Thiết bị</th>
-                <th className="py-2.5 px-3 whitespace-nowrap text-center">Trạng thái</th>
-                <th className="py-2.5 px-3 whitespace-nowrap text-right">Xem chi tiết</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap">Thời gian</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap">Người thao tác</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap">Phân hệ</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap">Hành động</th>
+                <th className="py-2.5 px-2.5 min-w-[210px]">Chi tiết & Mô tả</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap">IP & Thiết bị</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap text-center">Trạng thái</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap text-right">Xem</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

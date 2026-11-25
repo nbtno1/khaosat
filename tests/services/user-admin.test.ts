@@ -1,3 +1,4 @@
+import {after as afterDemoTests} from "node:test";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert";
 import mongoose from "mongoose";
@@ -184,3 +185,5 @@ describe("PHÂN HỆ QUẢN TRỊ NGƯỜI DÙNG & PHÂN QUYỀN RBAC (UC-14 & B
     console.log("  ✓ PASS TC-USER-06: Cơ chế bảo vệ tài khoản hệ thống hoạt động tin cậy 100%");
   });
 });
+
+afterDemoTests(async()=>{await mongoose.disconnect();});

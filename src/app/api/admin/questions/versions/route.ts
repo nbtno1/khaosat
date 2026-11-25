@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { SurveyQuestionsAdminService } from "@/services/survey-questions-admin.service";
@@ -5,6 +6,9 @@ import { CreateVersionInputSchema } from "@/lib/validations/survey-schema-admin.
 import { logActionFromRequest } from "@/lib/audit-logger";
 
 export async function GET(_request: NextRequest) {
+  const access = await authorizeAdmin(_request, "questions", "GET");
+  if (!access.ok) return access.response;
+
   try {
     const versions = await SurveyQuestionsAdminService.getVersionsOverview();
     return NextResponse.json({
@@ -21,6 +25,9 @@ export async function GET(_request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const access = await authorizeAdmin(request, "questions", "POST");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
     if (

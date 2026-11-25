@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminSession } from "@/components/admin/AdminSession";
 import React, { useState, useEffect, useTransition } from "react";
 import { useProgressiveItems } from "@/hooks/useProgressiveItems";
 import {
@@ -32,6 +33,7 @@ import {
 } from "@/services/administrative-units.service";
 
 export default function AdministrativeUnitsPage() {
+  const canManage = useAdminSession().role === "TECHNICAL_ADMIN";
   const [activeTab, setActiveTab] = useState<"provinces" | "communes">("provinces");
 
   // Stats
@@ -156,6 +158,7 @@ export default function AdministrativeUnitsPage() {
 
   // Handlers
   const handleSyncSource = async () => {
+    if (!canManage) return;
     if (!confirm("Bạn có chắc chắn muốn đồng bộ lại danh mục gốc từ nguồn chuẩn 34 tỉnh và 3.321 xã/phường?")) {
       return;
     }
@@ -179,6 +182,7 @@ export default function AdministrativeUnitsPage() {
   };
 
   const handleToggleProvinceStatus = async (code: string, currentStatus: boolean) => {
+    if (!canManage) return;
     try {
       const res = await fetch(`/api/admin/administrative-units/provinces/${code}/status`, {
         method: "PATCH",
@@ -199,6 +203,7 @@ export default function AdministrativeUnitsPage() {
   };
 
   const handleToggleCommuneStatus = async (code: string, currentStatus: boolean) => {
+    if (!canManage) return;
     try {
       const res = await fetch(`/api/admin/administrative-units/communes/${code}`, {
         method: "PATCH",
@@ -219,6 +224,7 @@ export default function AdministrativeUnitsPage() {
   };
 
   const handleDeleteCommune = async (code: string, name: string) => {
+    if (!canManage) return;
     if (!confirm(`Bạn có chắc chắn muốn xóa xã/phường: "${name}" (${code})?`)) {
       return;
     }
@@ -331,15 +337,17 @@ export default function AdministrativeUnitsPage() {
       <div className="shrink-0 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h1 className="text-[24px] sm:text-[28px] font-bold text-[#0e1c2e] tracking-[-0.03em] leading-snug">
-            Quản lý Danh mục Đơn vị Hành chính
+            {canManage ? "Quản lý Danh mục Đơn vị Hành chính" : "Tra cứu Danh mục Đơn vị Hành chính"}
           </h1>
           <p className="text-[15px] text-slate-500">
-            Cấu hình, tìm kiếm, hiệu chỉnh và phân loại danh mục 34 tỉnh/thành phố và 3.321 xã, phường, đặc khu theo chuẩn Cục Thống kê hiệu lực 2026.
+            {canManage
+              ? "Cấu hình, tìm kiếm, hiệu chỉnh và phân loại danh mục 34 tỉnh/thành phố và 3.321 xã, phường, đặc khu theo chuẩn Cục Thống kê hiệu lực 2026."
+              : "Tra cứu danh mục 34 tỉnh/thành phố và 3.321 xã, phường, đặc khu theo chuẩn Cục Thống kê hiệu lực 2026."}
           </p>
         </div>
 
         {/* Global Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        {canManage && <div className="flex flex-wrap items-center gap-2">
           {/* Sync Button */}
           <button
             type="button"
@@ -404,7 +412,7 @@ export default function AdministrativeUnitsPage() {
             <Plus className="w-3.5 h-3.5" />
             <span>Thêm Xã/Phường</span>
           </button>
-        </div>
+        </div>}
       </div>
 
       {/* 4 Stats Cards (Cố định) */}
@@ -529,17 +537,19 @@ export default function AdministrativeUnitsPage() {
       {activeTab === "provinces" && (
         <div className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden flex flex-col">
           {/* Table Toolbar */}
-          <div className="shrink-0 p-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70">
-            <div>
+          <div className="shrink-0 p-3.5 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-slate-50/70">
+            <div className="min-w-0">
               <h2 className="text-[16px] font-extrabold text-slate-900">
                 Danh mục 34 Tỉnh / Thành phố Khảo sát
               </h2>
               <p className="text-[14px] text-slate-500">
-                Bấm vào một tỉnh để xem toàn bộ danh sách xã/phường hoặc hiệu chỉnh chỉ tiêu
+                {canManage
+                  ? "Bấm vào một tỉnh để xem toàn bộ danh sách xã/phường hoặc hiệu chỉnh chỉ tiêu"
+                  : "Bấm vào một tỉnh để xem toàn bộ danh sách xã/phường thuộc địa bàn"}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {/* Search */}
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -553,7 +563,7 @@ export default function AdministrativeUnitsPage() {
               </div>
 
               {/* Type filter */}
-              <div className="w-36">
+              <div className="min-w-[148px]">
                 <Select
                   sizeVariant="sm"
                   value={provinceTypeFilter}
@@ -566,7 +576,7 @@ export default function AdministrativeUnitsPage() {
               </div>
 
               {/* Status filter */}
-              <div className="w-36">
+              <div className="min-w-[180px]">
                 <Select
                   sizeVariant="sm"
                   value={provinceStatusFilter}
@@ -632,7 +642,7 @@ export default function AdministrativeUnitsPage() {
                       {prov.targetRespondents}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <button
+                      {canManage ? <button
                         type="button"
                         onClick={() => handleToggleProvinceStatus(prov.provinceCode, prov.isActive)}
                         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[13.5px] font-bold cursor-pointer transition-colors ${
@@ -644,11 +654,11 @@ export default function AdministrativeUnitsPage() {
                       >
                         {prov.isActive ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
                         <span>{prov.isActive ? "Hoạt động" : "Tạm dừng"}</span>
-                      </button>
+                      </button> : <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[13.5px] font-bold ${prov.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}`}>{prov.isActive ? "Hoạt động" : "Tạm dừng"}</span>}
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
-                        <button
+                        {canManage && <button
                           type="button"
                           onClick={() => {
                             setEditingProvince(prov);
@@ -658,7 +668,7 @@ export default function AdministrativeUnitsPage() {
                           title="Sửa thông tin tỉnh"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
-                        </button>
+                        </button>}
 
                         <button
                           type="button"
@@ -799,7 +809,7 @@ export default function AdministrativeUnitsPage() {
                   <th className="py-3.5 px-4">Căn cứ / Nghị quyết</th>
                   <th className="py-3.5 px-4 text-center">Dân số / Diện tích</th>
                   <th className="py-3.5 px-4 text-center">Trạng thái</th>
-                  <th className="py-3.5 px-4 text-right">Thao tác</th>
+                  {canManage && <th className="py-3.5 px-4 text-right">Thao tác</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
@@ -834,7 +844,7 @@ export default function AdministrativeUnitsPage() {
                       {com.areaKm2 ? ` • ${com.areaKm2} km²` : ""}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <button
+                      {canManage ? <button
                         type="button"
                         onClick={() => handleToggleCommuneStatus(com.communeCode, com.isActive)}
                         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[13.5px] font-bold cursor-pointer transition-colors ${
@@ -846,9 +856,9 @@ export default function AdministrativeUnitsPage() {
                       >
                         {com.isActive ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
                         <span>{com.isActive ? "Hoạt động" : "Tạm dừng"}</span>
-                      </button>
+                      </button> : <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[13.5px] font-bold ${com.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}`}>{com.isActive ? "Hoạt động" : "Tạm dừng"}</span>}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    {canManage && <td className="py-3 px-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
@@ -870,7 +880,7 @@ export default function AdministrativeUnitsPage() {
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    </td>
+                    </td>}
                   </tr>
                 ))}
               </tbody>
@@ -915,7 +925,7 @@ export default function AdministrativeUnitsPage() {
       )}
 
       {/* ======================= MODAL: EDIT/ADD PROVINCE ======================= */}
-      {isProvinceModalOpen && editingProvince && (
+      {canManage && isProvinceModalOpen && editingProvince && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -1035,7 +1045,7 @@ export default function AdministrativeUnitsPage() {
       )}
 
       {/* ======================= MODAL: EDIT/ADD COMMUNE ======================= */}
-      {isCommuneModalOpen && editingCommune && (
+      {canManage && isCommuneModalOpen && editingCommune && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">

@@ -1,0 +1,85 @@
+{
+  "checks": [
+    {
+      "name": "Có hai ca demo đủ phiếu",
+      "ok": true
+    },
+    {
+      "name": "Trường chỉ nhận trường cần thẩm tra",
+      "ok": true
+    },
+    {
+      "name": "Đơn vị không mở hồ sơ",
+      "ok": true
+    },
+    {
+      "name": "Trường không xem payload chi tiết của Cục",
+      "ok": true
+    },
+    {
+      "name": "Nhận diện đúng ca tổng hợp từ seed",
+      "ok": true
+    },
+    {
+      "name": "Một nhóm để người dùng tự thử",
+      "ok": true
+    },
+    {
+      "name": "Đơn vị không chốt được",
+      "ok": true
+    },
+    {
+      "name": "API bắt buộc căn cứ",
+      "ok": true
+    },
+    {
+      "name": "Nút chốt bị khóa khi thiếu căn cứ",
+      "ok": true
+    },
+    {
+      "name": "Trường chốt trực tiếp vào DB",
+      "ok": true
+    },
+    {
+      "name": "Trường không sửa được phiếu đã chốt",
+      "ok": true
+    },
+    {
+      "name": "Cục phải dùng phiên bản hiện tại",
+      "ok": true
+    },
+    {
+      "name": "Cục thấy cùng nhóm phiếu",
+      "ok": true
+    },
+    {
+      "name": "Cục dùng hành động sửa riêng",
+      "ok": true
+    },
+    {
+      "name": "Cục sửa và giữ lịch sử trước/sau",
+      "ok": true
+    },
+    {
+      "name": "Giữ nguyên cả hai phiếu",
+      "ok": true
+    },
+    {
+      "name": "Cục đọc được hai căn cứ",
+      "ok": true
+    },
+    {
+      "name": "Trường thấy kết quả sau Cục sửa",
+      "ok": true
+    },
+    {
+      "name": "Màn hình 390px không tràn",
+      "ok": true
+    },
+    {
+      "name": "Không lỗi JavaScript",
+      "ok": true
+    }
+  ],
+  "errors": []
+}

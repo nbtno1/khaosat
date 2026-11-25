@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { SystemGuideService } from "@/services/system-guide.service";
@@ -6,6 +7,9 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ key: string }> }
 ) {
+  const access = await authorizeAdmin(request, "guide", "PATCH");
+  if (!access.ok) return access.response;
+
   try {
     const session = getSessionFromRequest(request);
     if (!session) {

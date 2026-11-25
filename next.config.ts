@@ -4,9 +4,10 @@ import path from "path";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  output: "standalone",
+  output: process.env.ADMIN_DEMO_LOCAL === "true" ? undefined : "standalone",
   outputFileTracingRoot: path.join(__dirname),
   experimental: {
+    cpus: process.env.ADMIN_DEMO_LOCAL === "true" ? 1 : undefined,
     serverActions: {
       bodySizeLimit: "2mb",
     },

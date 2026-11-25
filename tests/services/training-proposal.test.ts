@@ -1,3 +1,4 @@
+import {after as afterDemoTests} from "node:test";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert";
 import mongoose from "mongoose";
@@ -142,3 +143,5 @@ describe("PHÂN HỆ LẬP & QUẢN TRỊ BẢN ĐỀ XUẤT ĐÀO TẠO 12 MỤ
     console.log("  ✓ PASS TC-PROP-06: Xóa Bản Đề xuất Đào tạo thành công");
   });
 });
+
+afterDemoTests(async()=>{await mongoose.disconnect();});

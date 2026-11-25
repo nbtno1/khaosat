@@ -1,0 +1,402 @@
+{
+  "checks": [
+    {
+      "name": "Trường có 6 menu",
+      "ok": true
+    },
+    {
+      "name": "Tìm Bắc Ninh không dấu",
+      "ok": true
+    },
+    {
+      "name": "Tổng quan mở B1–B6 đúng Bắc Ninh",
+      "ok": true
+    },
+    {
+      "name": "Giữ tỉnh và bảng sau khi tải lại",
+      "ok": true
+    },
+    {
+      "name": "B3 desktop đưa Dưới chuẩn lên trước",
+      "ok": true
+    },
+    {
+      "name": "Trường xem lịch đợt",
+      "ok": true
+    },
+    {
+      "name": "Trường lọc đợt đã đóng",
+      "ok": true
+    },
+    {
+      "name": "Trường có hướng dẫn 4 dấu hiệu",
+      "ok": true
+    },
+    {
+      "name": "Ví dụ nộp lại phân biệt bản chính thức",
+      "ok": true
+    },
+    {
+      "name": "Ví dụ chờ thêm căn cứ",
+      "ok": true
+    },
+    {
+      "name": "Trường chỉ đọc",
+      "ok": true
+    },
+    {
+      "name": "Trường không nhận QR, chi tiết phiếu, raw hoặc tài khoản",
+      "ok": true
+    },
+    {
+      "name": "Thống kê Trường chỉ trả nhãn và giá trị",
+      "ok": true
+    },
+    {
+      "name": "Đề xuất đã duyệt có 12 phần",
+      "ok": true
+    },
+    {
+      "name": "Focus chuyển vào tiêu đề đề xuất",
+      "ok": true
+    },
+    {
+      "name": "Quay lại giữ tìm kiếm đề xuất",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh có đúng 2 menu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh có chỉ tiêu ngay Tổng quan",
+      "ok": true
+    },
+    {
+      "name": "Hướng dẫn vào qua Tổng quan",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh có nhãn cố định",
+      "ok": true
+    },
+    {
+      "name": "API địa bàn khác bị từ chối",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh không mở ca nghi trùng",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b1 320 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 320,
+        "view": 320,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b1 320 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b2 320 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 320,
+        "view": 320,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b2 320 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b3 320 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 320,
+        "view": 320,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b3 320 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "B3 320 mở phân bố",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b4 320 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 320,
+        "view": 320,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b4 320 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b5 320 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 320,
+        "view": 320,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b5 320 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b6 320 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 320,
+        "view": 320,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b6 320 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b1 390 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 390,
+        "view": 390,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b1 390 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b2 390 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 390,
+        "view": 390,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b2 390 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b3 390 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 390,
+        "view": 390,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b3 390 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "B3 390 mở phân bố",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b4 390 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 390,
+        "view": 390,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b4 390 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b5 390 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 390,
+        "view": 390,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b5 390 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b6 390 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 390,
+        "view": 390,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b6 390 cuộn được tới số liệu",
+      "ok": true
+    },
+    {
+      "name": "Bắc Ninh b1 768 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 768,
+        "view": 768,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b2 768 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 768,
+        "view": 768,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b3 768 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 768,
+        "view": 768,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b4 768 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 768,
+        "view": 768,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b5 768 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 768,
+        "view": 768,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b6 768 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 768,
+        "view": 768,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b1 1440 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 1440,
+        "view": 1440,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b2 1440 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 1440,
+        "view": 1440,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b3 1440 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 1440,
+        "view": 1440,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b4 1440 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 1440,
+        "view": 1440,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b5 1440 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 1440,
+        "view": 1440,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "Bắc Ninh b6 1440 không tràn toàn trang",
+      "ok": true,
+      "detail": {
+        "scrollX": 1440,
+        "view": 1440,
+        "scrollY": 0
+      }
+    },
+    {
+      "name": "B1 đổi phân bố theo vị trí",
+      "ok": true
+    },
+    {
+      "name": "Cục giữ 10 mục",
+      "ok": true
+    },
+    {
+      "name": "Cục có giải thích bốn dấu hiệu",
+      "ok": true
+    },
+    {
+      "name": "Cục không còn nút chọn phiếu mới nhất",
+      "ok": true
+    },
+    {
+      "name": "Cục nhìn thấy hai phiếu",
+      "ok": true
+    },
+    {
+      "name": "Cần có căn cứ mới xác nhận",
+      "ok": true
+    },
+    {
+      "name": "Có căn cứ mới bật xác nhận",
+      "ok": true
+    },
+    {
+      "name": "Esc đóng hộp thoại",
+      "ok": true
+    },
+    {
+      "name": "Không có lỗi JavaScript",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "errors": []
+}

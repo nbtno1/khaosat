@@ -1,6 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useAdminSession } from "@/components/admin/AdminSession";
+import { useProgressiveItems } from "@/hooks/useProgressiveItems";
+import type { SchoolDuplicateCase } from "@/lib/duplicate-review-contract";
+import { DuplicateReviewExplanation } from "./DuplicateReviewExplanation";
+import { ReviewDecisionHistory } from "./ReviewDecisionHistory";
 import {
   DuplicateGroupItem,
 } from "@/services/duplicate-detection.service";
@@ -16,18 +21,30 @@ import {
   ChevronDown,
   ChevronUp,
   RefreshCw,
-  Sparkles,
   ShieldCheck,
   FileText,
 } from "lucide-react";
 
-export const DuplicateReviewWorkbench: React.FC = () => {
-  const [groups, setGroups] = useState<DuplicateGroupItem[]>([]);
+type InternalResponse = DuplicateGroupItem["responses"][number];
+type ReviewResponse = Pick<InternalResponse, "_id" | "reviewStatus" | "reviewRevision" | "reviewHistory"> & {
+  reviewed: boolean;
+  detail?: InternalResponse;
+  sameFormatsAsFirst?: boolean | null;
+};
+type ReviewGroup = Pick<DuplicateGroupItem, "duplicateGroupId" | "count" | "provinceName" | "communeName" | "agencyName" | "positionTitle"> & {
+  campaign?: string;
+  responses: ReviewResponse[];
+};
+const shownCount = (value: number | string) => typeof value === "number" ? value.toLocaleString("vi-VN") : value.startsWith("Ẩn") ? "Ẩn" : value;
+
+export function DuplicateReviewWorkbench() {
+  const canOverride = useAdminSession().role === "TECHNICAL_ADMIN";
+  const [groups, setGroups] = useState<ReviewGroup[]>([]);
   const [stats, setStats] = useState<{
-    totalSuspected: number;
-    pendingReview: number;
-    resolvedValid: number;
-    resolvedExcluded: number;
+    totalSuspected: number | string;
+    pendingReview: number | string;
+    resolvedValid: number | string;
+    resolvedExcluded: number | string;
   }>({
     totalSuspected: 0,
     pendingReview: 0,
@@ -40,26 +57,70 @@ export const DuplicateReviewWorkbench: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null);
 
-  // Modal State for Reject Reason
-  const [rejectingResponseId, setRejectingResponseId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState<string>("");
-  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [target, setTarget] = useState<{ id: string; decision: 'VALID' | 'EXCLUDED'; revision: number; override: boolean } | null>(null);
+  const [reason, setReason] = useState('');
+  const [decisionError, setDecisionError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [notice, setNotice] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (target && !dialog.current?.open) dialog.current?.showModal();
+    if (!target && dialog.current?.open) dialog.current.close();
+  }, [target]);
 
   // Fetch Duplicate Groups
   const fetchDuplicates = async () => {
     setIsLoading(true);
+    setLoadError('');
     try {
-      const url = `/api/admin/reviews/duplicates${
-        selectedStatus !== "ALL" ? `?status=${selectedStatus}` : ""
-      }`;
-      const res = await fetch(url);
-      const json = await res.json();
-      if (json.success && json.data) {
-        setGroups(json.data.groups || []);
-        if (json.data.stats) setStats(json.data.stats);
+      if (canOverride) {
+        const query = selectedStatus === "ALL" ? "" : "?status=" + selectedStatus;
+        const response = await fetch("/api/admin/reviews/duplicates" + query);
+        const body = await response.json();
+        if (!response.ok || !body.success) throw new Error("Chưa tải được nhóm nghi trùng.");
+        const items: DuplicateGroupItem[] = body.data.groups;
+        setGroups(items.map(group => ({
+          ...group,
+          responses: group.responses.map(item => ({
+            _id: item._id, reviewStatus: item.reviewStatus, reviewRevision: item.reviewRevision,
+            reviewHistory: item.reviewHistory, reviewed: Boolean(item.reviewedAt), detail: item,
+          })),
+        })));
+        setStats(body.data.stats);
+      } else {
+        const responses = await Promise.all([
+          fetch("/api/admin/reviews/duplicates/cases"),
+          fetch("/api/admin/reviews/duplicates/overview"),
+        ]);
+        const [cases, overview] = await Promise.all(responses.map(response => response.json()));
+        if (responses.some(response => !response.ok) || !cases.success || !overview.success) {
+          throw new Error("Chưa tải được nhóm nghi trùng.");
+        }
+        const items: SchoolDuplicateCase[] = cases.data;
+        const values: string[] = overview.data.map((item: { value: string }) => item.value);
+        setGroups(items.map(item => ({
+          duplicateGroupId: item.id, count: item.responses.length, campaign: item.campaign,
+          provinceName: item.provinceName, communeName: item.communeName,
+          agencyName: item.agencyName, positionTitle: item.positionTitle,
+          responses: item.responses.map(response => ({
+            _id: response.id, reviewStatus: response.status, reviewRevision: response.revision,
+            reviewHistory: response.history, reviewed: response.reviewed, sameFormatsAsFirst: response.sameFormatsAsFirst,
+          })),
+        })));
+        const parsedTotals = values.slice(0, 3).map((v) => {
+          const clean = String(v).replaceAll(".", "").trim();
+          return /^\d+$/.test(clean) ? Number(clean) : null;
+        });
+        const totalSuspected: number | string =
+          parsedTotals.length === 3 && parsedTotals.every((n): n is number => n !== null)
+            ? parsedTotals.reduce((sum, n) => sum + n, 0)
+            : "—";
+        setStats({ totalSuspected, pendingReview: values[0], resolvedValid: values[1], resolvedExcluded: values[2] });
       }
     } catch (err) {
-      console.error("Error loading duplicate groups:", err);
+      setLoadError(err instanceof Error ? err.message : "Chưa tải được nhóm nghi trùng.");
     } finally {
       setIsLoading(false);
     }
@@ -67,98 +128,56 @@ export const DuplicateReviewWorkbench: React.FC = () => {
 
   useEffect(() => {
     fetchDuplicates();
-  }, [selectedStatus]);
+  }, [canOverride, canOverride ? selectedStatus : '']);
 
-  // Handle Approve (Set VALID)
-  const handleApprove = async (responseId: string) => {
+  function openDecision(record: ReviewResponse, decision: 'VALID' | 'EXCLUDED') {
+    if (record.reviewed && !canOverride) return;
+    setReason('');
+    setDecisionError('');
+    setTarget({ id: record._id, decision, revision: record.reviewRevision ?? 0, override: record.reviewed });
+  }
+
+  async function confirmDecision() {
+    if (!target || !reason.trim()) return;
     setIsProcessing(true);
+    setDecisionError('');
     try {
-      const res = await fetch(`/api/admin/reviews/duplicates/${responseId}/decision`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          decision: "VALID",
-          reason: "Xác nhận cán bộ khác nhau / biên chế thực tế xã có nhiều người đảm nhiệm",
-        }),
+      const response = await fetch('/api/admin/reviews/duplicates/' + target.id + '/decision', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision: target.decision, reason: reason.trim(), expectedRevision: target.revision }),
       });
-      const json = await res.json();
-      if (json.success) {
-        await fetchDuplicates();
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        if (response.status === 409) await fetchDuplicates();
+        throw Error(result.error?.message || 'Chưa cập nhật được quyết định.');
       }
-    } catch (err) {
-      console.error("Error approving response:", err);
+      setTarget(null);
+      setNotice(target.override ? "Đã sửa quyết định. Lịch sử thẩm tra đã được cập nhật." : "Đã chốt quyết định thẩm tra.");
+      await fetchDuplicates();
+    } catch (error) {
+      setDecisionError(error instanceof Error ? error.message : 'Chưa cập nhật được quyết định.');
     } finally {
       setIsProcessing(false);
     }
-  };
+  }
 
-  // Handle Reject (Set EXCLUDED)
-  const handleConfirmReject = async () => {
-    if (!rejectingResponseId || !rejectReason.trim()) return;
-    setIsProcessing(true);
-    try {
-      const res = await fetch(
-        `/api/admin/reviews/duplicates/${rejectingResponseId}/decision`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            decision: "EXCLUDED",
-            reason: rejectReason,
-          }),
-        }
+  // Filtered groups by search (prioritize comparable groups with >= 2 responses first)
+  const filteredGroups = groups
+    .filter((g) => {
+      if (!canOverride && selectedStatus !== "ALL" && !g.responses.some(item => selectedStatus === "PENDING_REVIEW"
+        ? !item.reviewed : item.reviewed && item.reviewStatus === selectedStatus)) return false;
+      const s = searchTerm.trim().toLocaleLowerCase("vi-VN");
+      return (
+        g.communeName.toLowerCase().includes(s) ||
+        g.provinceName.toLowerCase().includes(s) ||
+        g.agencyName.toLowerCase().includes(s) ||
+        g.positionTitle.toLowerCase().includes(s)
       );
-      const json = await res.json();
-      if (json.success) {
-        setRejectingResponseId(null);
-        setRejectReason("");
-        await fetchDuplicates();
-      }
-    } catch (err) {
-      console.error("Error rejecting response:", err);
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+    })
+    .sort((a, b) => Number(b.count >= 2) - Number(a.count >= 2) || b.count - a.count);
 
-  // Handle 1-Click Batch Resolve (Keep the latest response, exclude earlier ones)
-  const handleQuickResolveGroup = async (group: DuplicateGroupItem) => {
-    if (group.responses.length < 2) return;
-    // Sorted by submittedAt ascending, so last is the latest
-    const latestResponse = group.responses[group.responses.length - 1];
-
-    setIsProcessing(true);
-    try {
-      const res = await fetch("/api/admin/reviews/duplicates/resolve-group", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          businessHash: group.businessHash,
-          keepResponseId: latestResponse._id,
-          reason: "Giữ phiếu nộp sau cùng của cán bộ, loại trừ các phiếu nộp trước bị trùng",
-        }),
-      });
-      const json = await res.json();
-      if (json.success) {
-        await fetchDuplicates();
-      }
-    } catch (err) {
-      console.error("Error quick-resolving group:", err);
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  // Filtered groups by search
-  const filteredGroups = groups.filter((g) => {
-    const s = searchTerm.toLowerCase();
-    return (
-      g.communeName.toLowerCase().includes(s) ||
-      g.provinceName.toLowerCase().includes(s) ||
-      g.agencyName.toLowerCase().includes(s) ||
-      g.positionTitle.toLowerCase().includes(s)
-    );
-  });
+  const { visibleItems } = useProgressiveItems(filteredGroups, { initialCount: 8, step: 12, interval: 16, resetKey: selectedStatus + searchTerm });
 
   return (
     <div className="h-full flex flex-col overflow-hidden gap-3.5">
@@ -169,7 +188,7 @@ export const DuplicateReviewWorkbench: React.FC = () => {
             Rà soát Phiếu Nghi trùng
           </h1>
           <p className="text-[15px] text-slate-500">
-            Thẩm tra các cặp/nhóm phiếu trùng khớp 4 điểm nghiệp vụ (cùng xã, cơ quan, vị trí và 16 lựa chọn ở Câu 6).
+            Mở nhóm để xem phiếu đối chiếu và căn cứ trước khi quyết định tính hoặc loại khỏi tổng hợp.
           </p>
         </div>
 
@@ -184,13 +203,17 @@ export const DuplicateReviewWorkbench: React.FC = () => {
         </button>
       </div>
 
+      {loadError && <p role="alert" className="shrink-0 rounded-lg bg-rose-50 p-3 text-rose-900">{loadError}</p>}
+
+      {notice && <p role="status" className="shrink-0 rounded-lg bg-emerald-50 p-3 text-emerald-900">{notice}</p>}
+
       {/* Thẻ Thống kê 4 Chỉ số cốt lõi */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-0.5">
           <div className="text-[13.5px] font-semibold text-slate-500 uppercase tracking-wider">
             Tổng phiếu nghi trùng
           </div>
-          <div className="text-[28px] sm:text-[32px] font-bold tabular-nums tracking-[-0.025em] text-slate-900">{stats.totalSuspected}</div>
+          <div className="text-[28px] sm:text-[32px] font-bold tabular-nums tracking-[-0.025em] text-slate-900">{shownCount(stats.totalSuspected)}</div>
           <div className="text-[13.5px] text-slate-400">Khớp 4 tiêu chí nghiệp vụ</div>
         </div>
 
@@ -199,7 +222,7 @@ export const DuplicateReviewWorkbench: React.FC = () => {
             <Clock className="w-3 h-3 text-amber-600" />
             <span>Chờ thẩm tra</span>
           </div>
-          <div className="text-[28px] sm:text-[32px] font-bold tabular-nums tracking-[-0.025em] text-amber-900">{stats.pendingReview}</div>
+          <div className="text-[28px] sm:text-[32px] font-bold tabular-nums tracking-[-0.025em] text-amber-900">{shownCount(stats.pendingReview)}</div>
           <div className="text-[13.5px] text-amber-700">Cần chuyên viên xử lý</div>
         </div>
 
@@ -208,7 +231,7 @@ export const DuplicateReviewWorkbench: React.FC = () => {
             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
             <span>Đã chấp nhận (Tính)</span>
           </div>
-          <div className="text-[28px] sm:text-[32px] font-bold tabular-nums tracking-[-0.025em] text-emerald-900">{stats.resolvedValid}</div>
+          <div className="text-[28px] sm:text-[32px] font-bold tabular-nums tracking-[-0.025em] text-emerald-900">{shownCount(stats.resolvedValid)}</div>
           <div className="text-[13.5px] text-emerald-700">Đưa vào tổng hợp B2-B6</div>
         </div>
 
@@ -217,7 +240,7 @@ export const DuplicateReviewWorkbench: React.FC = () => {
             <XCircle className="w-3 h-3 text-rose-600" />
             <span>Đã loại trừ</span>
           </div>
-          <div className="text-[28px] sm:text-[32px] font-bold tabular-nums tracking-[-0.025em] text-rose-900">{stats.resolvedExcluded}</div>
+          <div className="text-[28px] sm:text-[32px] font-bold tabular-nums tracking-[-0.025em] text-rose-900">{shownCount(stats.resolvedExcluded)}</div>
           <div className="text-[13.5px] text-rose-700">Thống kê lý do tại Bảng B1</div>
         </div>
       </div>
@@ -264,6 +287,7 @@ export const DuplicateReviewWorkbench: React.FC = () => {
 
       {/* Danh sách các nhóm nghi trùng - CUỘN ĐỘC LẬP NỘI BỘ */}
       <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+        <div className="mb-3"><DuplicateReviewExplanation /></div>
         {isLoading ? (
           <div className="bg-white p-12 rounded-xl border border-slate-200 text-center text-slate-500 text-[16px]">
             Đang tải danh sách các nhóm phiếu nghi trùng...
@@ -275,15 +299,15 @@ export const DuplicateReviewWorkbench: React.FC = () => {
               Không có phiếu nào cần rà soát trong danh mục này
             </div>
             <p className="text-[15px] text-slate-500">
-              Tất cả các phiếu khảo sát đều đảm bảo tính duy nhất hoặc đã được thẩm tra hoàn tất.
+              Không có nhóm phù hợp với bộ lọc hoặc không có phiếu được gắn cờ.
             </p>
           </div>
         ) : (
           <div className="space-y-3 pb-4">
-          {filteredGroups.map((group) => {
+          {visibleItems.map((group) => {
             const isExpanded = expandedGroupId === group.duplicateGroupId;
             const hasPending = group.responses.some(
-              (r) => r.reviewStatus === "PENDING_REVIEW"
+              (r) => canOverride ? r.reviewStatus === "PENDING_REVIEW" : !r.reviewed
             );
 
             return (
@@ -311,25 +335,10 @@ export const DuplicateReviewWorkbench: React.FC = () => {
                       <span className="text-sky-800">{group.positionTitle}</span>
                     </h3>
 
-                    <div className="text-[15px] text-slate-500 font-mono">
-                      Hash: {group.businessHash.substring(0, 20)}...
-                    </div>
+                    <p className="text-sm text-slate-600">{group.campaign ? group.campaign + " · " : ""}Cùng đợt, xã/phường, cơ quan, vị trí và trạng thái Câu 6.</p>
                   </div>
 
                   <div className="flex items-center gap-2 self-start md:self-center">
-                    {hasPending && group.responses.length >= 2 && (
-                      <button
-                        type="button"
-                        disabled={isProcessing}
-                        onClick={() => handleQuickResolveGroup(group)}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[15px] font-semibold shadow-sm transition-all flex items-center gap-1 disabled:opacity-50"
-                        title="Tự động giữ phiếu nộp sau cùng và loại các phiếu nộp trước"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Xử lý nhanh (Giữ phiếu nộp sau)</span>
-                      </button>
-                    )}
-
                     <button
                       type="button"
                       onClick={() =>
@@ -353,13 +362,14 @@ export const DuplicateReviewWorkbench: React.FC = () => {
                 {isExpanded && (
                   <div className="p-4 sm:p-6 space-y-4">
                     <div className="text-[15px] font-semibold text-slate-700 uppercase tracking-wide">
-                      So sánh song song các phiếu trong nhóm ({group.responses.length} phiếu):
+                      Đối chiếu căn cứ · {group.responses.length} phiếu
                     </div>
 
+                    <p className="text-sm text-slate-600">{group.responses.length < 2 ? "Chưa có đủ hai phiếu để đối chiếu trong nhóm này." : "Nếu chưa đủ căn cứ, giữ trạng thái chờ rà soát. "}</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {group.responses.map((res, rIdx) => {
-                        const isPending = res.reviewStatus === "PENDING_REVIEW";
-                        const isValid = res.reviewStatus === "VALID";
+                        const detail = res.detail;
+                        const isValid = res.reviewStatus === "VALID" && (canOverride || res.reviewed);
                         const isExcluded = res.reviewStatus === "EXCLUDED";
 
                         return (
@@ -377,12 +387,12 @@ export const DuplicateReviewWorkbench: React.FC = () => {
                             <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                               <div className="space-y-0.5">
                                 <div className="text-[15px] font-bold text-slate-800">
-                                  Phiếu #{rIdx + 1} (ID: {res._id.substring(0, 8)}...)
+                                  Phiếu #{rIdx + 1}{detail ? " (ID: " + res._id.substring(0, 8) + "…)" : ""}
                                 </div>
                                 <div className="text-[15px] text-slate-500 flex items-center gap-1">
                                   <Clock className="w-3 h-3" />
                                   <span>
-                                    {new Date(res.submittedAt).toLocaleString("vi-VN")}
+                                    {detail ? new Date(detail.submittedAt).toLocaleString("vi-VN") : rIdx === 0 ? "Nộp trước · Phiếu đối chiếu" : "Nộp sau"}
                                   </span>
                                 </div>
                               </div>
@@ -405,28 +415,28 @@ export const DuplicateReviewWorkbench: React.FC = () => {
                             </div>
 
                             {/* Chi tiết nội dung khai báo */}
-                            <div className="space-y-2 text-[15px] text-slate-700">
+                            {detail ? <div className="space-y-2 text-[15px] text-slate-700">
                               <div>
                                 <span className="font-semibold text-slate-600">
                                   Tư cách làm việc:{" "}
                                 </span>
-                                <span>{res.part1?.capacities?.join(", ") || "—"}</span>
+                                <span>{detail.part1?.capacities?.join(", ") || "—"}</span>
                               </div>
 
                               <div>
                                 <span className="font-semibold text-slate-600">
                                   Kinh nghiệm tài chính:{" "}
                                 </span>
-                                <span>{res.part1?.experienceYears || "—"}</span>
+                                <span>{detail.part1?.experienceYears || "—"}</span>
                               </div>
 
                               {/* Đánh giá Phần III */}
                               <div className="border-t border-slate-200 pt-2 space-y-1">
                                 <div className="font-semibold text-slate-800">
-                                  Phần III: Chi tiết đánh giá ({res.part3?.length || 0} nhóm việc):
+                                  Phần III: Chi tiết đánh giá ({detail.part3?.length || 0} nhóm việc):
                                 </div>
                                 <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
-                                  {res.part3?.map((p3: any) => (
+                                  {detail.part3?.map((p3: any) => (
                                     <div
                                       key={p3.workgroupId}
                                       className="bg-white p-2 rounded border border-slate-100 space-y-0.5"
@@ -462,51 +472,50 @@ export const DuplicateReviewWorkbench: React.FC = () => {
                                   <span className="font-semibold text-slate-600">
                                     Hình thức học đã chọn:{" "}
                                   </span>
-                                  <span>{res.part4?.preferredFormats?.join(", ") || "—"}</span>
+                                  <span>{detail.part4?.preferredFormats?.join(", ") || "—"}</span>
                                 </div>
-                                {res.part4?.otherOpinions && (
+                                {detail.part4?.otherOpinions && (
                                   <div>
                                     <span className="font-semibold text-slate-600">
                                       Ý kiến khác:{" "}
                                     </span>
-                                    <span className="italic">&quot;{res.part4.otherOpinions}&quot;</span>
+                                    <span className="italic">&quot;{detail.part4.otherOpinions}&quot;</span>
                                   </div>
                                 )}
                               </div>
 
-                              {res.exclusionReason && (
+                              {isExcluded && detail.exclusionReason && (
                                 <div className="text-[15px] text-rose-700 bg-rose-50 p-2 rounded border border-rose-200">
                                   <strong>Lý do loại trừ: </strong>
-                                  {res.exclusionReason}
+                                  {detail.exclusionReason}
                                 </div>
                               )}
-                            </div>
+                            </div> : <dl className="space-y-3 text-[15px] text-slate-700">
+                              <div><dt className="font-semibold text-slate-800">Căn cứ gắn cờ</dt><dd>Cùng xã/phường, cơ quan, vị trí và trạng thái công việc Câu 6 trong một đợt.</dd></div>
+                              <div><dt className="font-semibold text-slate-800">Hình thức học so với phiếu đầu</dt><dd>{rIdx === 0 ? "Phiếu dùng để đối chiếu" : res.sameFormatsAsFirst === null ? "Thiếu thông tin đối chiếu" : res.sameFormatsAsFirst ? "Giống phiếu đầu" : "Khác phiếu đầu"}</dd></div>
+                            </dl>}
 
+                            <ReviewDecisionHistory entries={res.reviewHistory ?? []} reviewed={res.reviewed} />
                             {/* Hộp Hành động thẩm tra cho phiếu này */}
-                            <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
+                            {(canOverride || !res.reviewed) && <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
                               <button
                                 type="button"
-                                disabled={isProcessing || isValid}
-                                onClick={() => handleApprove(res._id)}
+                                disabled={isProcessing || (isValid && res.reviewed) || group.responses.length < 2}
+                                onClick={() => openDecision(res, 'VALID')}
                                 className="flex-1 py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[15px] font-semibold shadow-sm transition-all disabled:opacity-40"
                               >
-                                {isValid ? "Đã duyệt hợp lệ" : "Chấp nhận (Tính)"}
+                                {res.reviewed ? (isValid ? "Đã chốt tính" : "Sửa thành tính") : "Tính phiếu này"}
                               </button>
 
                               <button
                                 type="button"
-                                disabled={isProcessing || isExcluded}
-                                onClick={() => {
-                                  setRejectingResponseId(res._id);
-                                  setRejectReason(
-                                    "Cùng một cán bộ gửi lại phiếu do nhầm lẫn / gửi đúp"
-                                  );
-                                }}
+                                disabled={isProcessing || isExcluded || group.responses.length < 2}
+                                onClick={() => openDecision(res, 'EXCLUDED')}
                                 className="flex-1 py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[15px] font-semibold shadow-sm transition-all disabled:opacity-40"
                               >
-                                {isExcluded ? "Đã loại trừ" : "Loại trừ phiếu"}
+                                {isExcluded ? "Đã chốt loại" : res.reviewed ? "Sửa thành loại" : "Loại trừ phiếu"}
                               </button>
-                            </div>
+                            </div>}
                           </div>
                         );
                       })}
@@ -520,53 +529,21 @@ export const DuplicateReviewWorkbench: React.FC = () => {
       )}
       </div>
 
-      {/* Modal Nhập lý do loại trừ */}
-      {rejectingResponseId && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 max-w-md w-full space-y-4">
-            <div className="flex items-center gap-2 text-rose-700 font-bold text-base">
-              <XCircle className="w-5 h-5" />
-              <span>Xác nhận loại trừ phiếu khảo sát</span>
-            </div>
-
-            <p className="text-[15px] text-slate-600 leading-relaxed">
-              Phiếu này sẽ bị loại khỏi các bảng tổng hợp nhu cầu đào tạo (B2 đến B6), nhưng vẫn được thống kê số lượng và lý do loại tại Bảng B1.
-            </p>
-
-            <div className="space-y-1">
-              <label className="block text-[15px] font-semibold text-slate-700">
-                Lý do loại trừ <span className="text-red-500">*</span>
-              </label>
-              <textarea
-                rows={3}
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Nhập lý do thẩm tra chi tiết..."
-                className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-[15px] text-slate-800 focus:border-rose-600 focus:ring-1 focus:ring-rose-600"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                disabled={isProcessing}
-                onClick={() => setRejectingResponseId(null)}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-[15px] font-semibold hover:bg-slate-50"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                disabled={isProcessing || !rejectReason.trim()}
-                onClick={handleConfirmReject}
-                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[15px] font-semibold shadow disabled:opacity-50"
-              >
-                {isProcessing ? "Đang xử lý..." : "Xác nhận loại trừ"}
-              </button>
-            </div>
+      <dialog ref={dialog} aria-labelledby="review-decision-title" onCancel={event => { event.preventDefault(); if (!isProcessing) setTarget(null); }}
+        className="m-auto w-[min(92vw,28rem)] max-w-md max-h-[90dvh] overflow-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl backdrop:bg-slate-900/55">
+        {target && <form className="space-y-4" onSubmit={event => { event.preventDefault(); void confirmDecision(); }}>
+          <h2 id="review-decision-title" className="text-lg font-bold">{target.override ? "Sửa quyết định đã chốt" : target.decision === "VALID" ? "Xác nhận tính phiếu" : "Loại phiếu khỏi tổng hợp"}</h2>
+          <p className="text-slate-600">{target.decision === "VALID" ? "Phiếu sẽ được tính vào số phiếu hợp lệ. Ghi rõ căn cứ để đối soát." : "Phiếu được giữ trong hệ thống và ghi nhận tại B1. Số liệu B2–B6 không tính phiếu này."}</p>
+          <label className="block font-semibold" htmlFor="review-reason">Lý do thẩm tra</label>
+          <textarea id="review-reason" autoFocus required maxLength={500} rows={3} value={reason} onChange={event => setReason(event.target.value)}
+            placeholder={target.override ? "Ghi lý do sửa quyết định" : "Nhập căn cứ đã xác minh"} className="w-full rounded-lg border border-slate-300 p-3 text-base" />
+          {decisionError && <p role="alert" className="text-sm text-rose-700">{decisionError}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={isProcessing} onClick={() => setTarget(null)} className="min-h-11 rounded-lg border px-4 font-semibold">Quay lại</button>
+            <button type="submit" disabled={isProcessing || !reason.trim()} className="civic-btn-primary min-h-11 rounded-lg px-4 font-semibold disabled:opacity-50">{isProcessing ? "Đang xử lý…" : target.override ? "Lưu quyết định sửa" : "Chốt quyết định"}</button>
           </div>
-        </div>
-      )}
+        </form>}
+      </dialog>
     </div>
   );
-};
+}

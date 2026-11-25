@@ -1,0 +1,109 @@
+[
+  {
+    "name": "new catalog endpoint rejects anonymous",
+    "ok": true
+  },
+  {
+    "name": "Cuc login for operational checks",
+    "ok": true
+  },
+  {
+    "name": "cannot demote own current Cuc account",
+    "ok": true
+  },
+  {
+    "name": "empty unit scope cannot be created",
+    "ok": true
+  },
+  {
+    "name": "cross origin mutation rejected",
+    "ok": true
+  },
+  {
+    "name": "same origin mutation works",
+    "ok": true,
+    "detail": {
+      "status": 201
+    }
+  },
+  {
+    "name": "Cuc changes account group",
+    "ok": true
+  },
+  {
+    "name": "role change revokes old session",
+    "ok": true
+  },
+  {
+    "name": "existing Bac Ninh link available",
+    "ok": true
+  },
+  {
+    "name": "Cuc rotates token",
+    "ok": true
+  },
+  {
+    "name": "link ID and province unchanged after rotate",
+    "ok": true
+  },
+  {
+    "name": "old token does not revive through pilot fallback",
+    "ok": true
+  },
+  {
+    "name": "current token resolves correct province",
+    "ok": true
+  },
+  {
+    "name": "SSR uses database metadata after rotate",
+    "ok": true
+  },
+  {
+    "name": "Dashboard uses current database token",
+    "ok": true
+  },
+  {
+    "name": "all survey responses preserved after rotate",
+    "ok": true
+  },
+  {
+    "name": "Cuc QR ZIP download works",
+    "ok": true
+  },
+  {
+    "name": "QR ZIP contains thirty four images",
+    "ok": true
+  },
+  {
+    "name": "QR ZIP encodes rotated current token",
+    "ok": true
+  },
+  {
+    "name": "Cuc export excel?mode=INTERNAL&provinceCode=24",
+    "ok": true
+  },
+  {
+    "name": "export marked as DEMO excel?mode=INTERNAL&provinceCode=24",
+    "ok": true
+  },
+  {
+    "name": "export filename marked as DEMO excel?mode=INTERNAL&provinceCode=24",
+    "ok": true
+  },
+  {
+    "name": "six official report sheets preserved",
+    "ok": true
+  },
+  {
+    "name": "Cuc export raw-data?provinceCode=24",
+    "ok": true
+  },
+  {
+    "name": "export marked as DEMO raw-data?provinceCode=24",
+    "ok": true
+  },
+  {
+    "name": "export filename marked as DEMO raw-data?provinceCode=24",
+    "ok": true
+  }
+]

@@ -1,7 +1,11 @@
+import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { DuplicateDetectionService } from "@/services/duplicate-detection.service";
 
 export async function GET(req: NextRequest) {
+  const access = await authorizeAdmin(req, "duplicates", "GET");
+  if (!access.ok) return access.response;
+
   try {
     const { searchParams } = new URL(req.url);
     const campaignId = searchParams.get("campaignId") || undefined;

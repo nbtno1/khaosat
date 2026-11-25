@@ -14,7 +14,7 @@ import {
 } from "recharts";
 
 interface ProgressChartsProps {
-  dailyTimeline: Array<{ date: string; submissions: number; cumulative: number }>;
+  dailyTimeline: Array<{ date: string; submissions: number; cumulative: number }> | null;
   topProvinces: Array<{ name: string; submissions: number }>;
 }
 
@@ -56,6 +56,7 @@ export const ProgressCharts: React.FC<ProgressChartsProps> = ({
           </span>
         </div>
 
+        {dailyTimeline ? (
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={dailyTimeline} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
@@ -100,6 +101,7 @@ export const ProgressCharts: React.FC<ProgressChartsProps> = ({
             </AreaChart>
           </ResponsiveContainer>
         </div>
+        ) : <p className="h-64 grid place-items-center text-slate-600">Báo cáo theo ngày dành cho Cục CNTT.</p>}
       </div>
 
       {/* 2. Top Provinces Bar Chart */}
@@ -118,6 +120,7 @@ export const ProgressCharts: React.FC<ProgressChartsProps> = ({
           </span>
         </div>
 
+        {topProvinces.length > 0 ? (
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={topProvinces} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
@@ -154,6 +157,7 @@ export const ProgressCharts: React.FC<ProgressChartsProps> = ({
             </BarChart>
           </ResponsiveContainer>
         </div>
+        ) : <p className="h-64 grid place-items-center text-slate-600">Chưa có số liệu địa phương đủ điều kiện hiển thị.</p>}
       </div>
     </div>
   );

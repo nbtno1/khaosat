@@ -37,3 +37,69 @@ Bảng ma trận này liên kết chặt chẽ toàn bộ chuỗi phát triển:
 | Spec 10, Spec 14; giữ BR-03 đến BR-09 và ADR-014 | `src/app/(admin)/`, `src/app/(auth)/login/page.tsx`, `src/components/survey/`, `src/components/common/Select.tsx`, `src/app/globals.css` | 12 script kiểm thử; 54 kiểm tra trình duyệt; 18 kiểm tra bố cục; [evidence](evidence/ui-modernization-2026-11-19.json) |
 
 Không bổ sung yêu cầu nghiệp vụ hoặc thay đổi mapping database/API. Các task đã hoàn thành trước đó giữ nguyên.
+
+
+## ADM-3GROUPS — Phê duyệt 23/11/2026
+| Yêu cầu | Mã nguồn | Bằng chứng |
+|---|---|---|
+| Ba nhóm quyền, API và UI nhất quán | src/lib/admin-policy.ts; src/lib/admin-access.ts; src/components/admin/AdminSession.tsx; src/app/(admin)/layout.tsx | tests/services/admin-demo.test.ts; docs/evidence/admin-demo/qa.json |
+| Đơn vị chỉ đúng phạm vi, không có số gốc đã ẩn | src/lib/report-scope.ts; src/services/admin-report.service.ts; src/app/api/admin/progress/route.ts; src/app/api/admin/analytics/tables/route.ts | unit publication/scope; browser/API negative matrix |
+| Tài khoản bị thu hồi phiên | src/models/User.ts; src/lib/auth.ts; src/services/user-admin.service.ts; src/app/api/auth/me/route.ts | khóa/reset/đổi scope/xóa: HTTP 401 với cookie cũ |
+| Demo không ảnh hưởng dữ liệu thật | scripts/admin-demo.cjs; scripts/seed-admin-demo.ts | docs/evidence/admin-demo/data-preservation.json |
+| QR/đường dẫn cùng nguồn, phiếu cũ giữ nguyên | src/services/public-survey-data.service.ts; src/services/campaign-link.service.ts; src/services/progress-monitoring.service.ts; src/app/api/admin/campaigns/qr-zip/route.ts | docs/evidence/admin-demo/qr-export-checks.json |
+
+## TASK-027 — Spec 19
+
+- Menu 6/2 và API chỉ xem: src/lib/admin-policy.ts, src/app/api/admin/campaigns/overview/route.ts, src/app/api/admin/reviews/duplicates/overview/route.ts. Bằng chứng: docs/evidence/role-workspaces-v2/qa.json.
+- Rà soát và so đúng đợt: src/components/admin/DuplicateReviewWorkbench.tsx, src/services/duplicate-detection.service.ts, tests/services/duplicate-review-campaign.test.ts.
+
+## TASK-028 — Spec 20
+
+- Hồ sơ và phân quyền: src/app/api/admin/reviews/duplicates/cases/route.ts, src/lib/admin-policy.ts, src/components/admin/SchoolDuplicateCases.tsx.
+- Chốt, sửa và lịch sử: src/services/duplicate-detection.service.ts, src/components/admin/ReviewDecisionHistory.tsx, src/models/SurveyResponse.ts.
+- Kiểm thử: tests/services/duplicate-review-campaign.test.ts và docs/evidence/school-decision/qa.json.
+
+## TASK-029 — Spec 21
+
+| Yêu cầu | Mã nguồn | Kiểm thử |
+|---|---|---|
+| Trường khớp sáu mục đầu Cục, Đơn vị có hai mục | `src/lib/admin-policy.ts`, `src/app/(admin)/layout.tsx` | So menu theo tên, thứ tự, URL và khung tiêu đề ở ba phiên |
+| Phạm vi và số liệu đã bảo vệ | Trang dashboard, `ReadOnlyReports.tsx`, `admin-report.service.ts` | Chart, bảng, B1–B6, yêu cầu ngoài phạm vi, thử chế độ nội bộ từ Đơn vị |
+| Tra cứu đợt, địa bàn tham gia, Tỉnh/Xã | Trang campaigns, administrative-units và API GET liên quan | Thử bộ lọc, xem xã, đối chiếu DTO công bố và quyền xuất |
+| Rà soát và đề xuất theo quyền | `DuplicateReviewWorkbench.tsx`, trang training-proposals | Hộp chốt và sửa, lý do bắt buộc, danh sách đã duyệt và văn bản chỉ đọc |
+
+Bằng chứng trình duyệt và API tại `docs/evidence/shared-admin-workspaces/qa.json`. Kiểm tra chính sách tại `tests/services/admin-demo.test.ts`.
+
+
+## TASK-030 — Spec 22
+
+| Yêu cầu | Mã nguồn | Kiểm thử |
+|---|---|---|
+| Một giao diện cho ba vai trò, bảo vệ đi theo phạm vi | `AnalyticsTablesViewer.tsx`, `ReadOnlyReports.tsx`, `analytics/tables/route.ts` | Ba phiên đăng nhập, URL, 6 tab, zero-scroll và chi tiết B3 trên màn hình nhỏ |
+| Mẫu số, lý do loại và nội dung B1–B6 | `admin-report.service.ts`, `report-types.ts` | 257 kiểm tra quyền/công bố, 26 kiểm tra B1–B6 |
+| Phạm vi đợt và địa bàn, xuất theo quyền | `analytics/campaigns/route.ts`, `export/raw-data/route.ts` | So phạm vi Bắc Ninh, chặn xuất Trường, liên kết Excel giữ chế độ và đợt, bộ kiểm thử Excel |
+| Tệp giới thiệu quản trị | `docs/GIOI-THIEU-QUAN-TRI-DEMO.html` | Năm ảnh nhúng, mục lục, mở phiếu đúng địa bàn, in A4 |
+
+Bằng chứng trình duyệt tại `docs/evidence/analytics-meeting/qa.json`.
+
+
+## TASK-031 — Spec 23
+
+| Yêu cầu | Mã nguồn | Kiểm thử |
+|---|---|---|
+| Màu theo ý nghĩa số liệu, ba vai trò | `AnalyticsTablesViewer.tsx`, `ReadOnlyReports.tsx`, `RoleWorkspace.tsx` | Sáu tab, chế độ bảo vệ, nội dung được phép và viewport 320–1440 px |
+| Thanh bên thu gọn và lưu trạng thái | `src/app/(admin)/layout.tsx` | Thu bằng bàn phím, điều hướng, tải lại, mở lại ở cả ba vai trò và menu điện thoại |
+| Giải thích và tệp trình diễn | `AnalyticsNumberHelp.tsx`, `docs/GIOI-THIEU-QUAN-TRI-DEMO.html` | Hộp giải thích, Escape, chú giải trong file, ảnh nhúng và in |
+
+Bằng chứng tại `docs/evidence/analytics-polish/qa.json`.
+
+
+## TASK-032 — Spec 24
+
+| Yêu cầu | Mã nguồn | Kiểm thử |
+|---|---|---|
+| Một báo cáo và số đếm nhỏ trong demo | `admin-demo-env.ts`, `admin-report.service.ts`, `analytics/tables/route.ts` | So ba tài khoản cùng phạm vi, số đếm 1–4, URL cũ và chính sách ngoài demo |
+| Quyền địa bàn, lý do loại và xuất | `reportScope`, `analytics/tables/route.ts`, `export/excel/route.ts` | 403 trái phạm vi và quyền xuất, nội dung theo vai trò và tệp Excel |
+| Chú giải và tài liệu | `AnalyticsTablesViewer.tsx`, `AnalyticsNumberHelp.tsx`, `SystemGuideService`, file giới thiệu và prompt | Cả ba vai trò, chú giải, hướng dẫn, ảnh nhúng, mục lục, in A4 và tên file rà soát |
+
+Bằng chứng tại `docs/evidence/demo-single-report/qa.json`.
