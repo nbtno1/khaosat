@@ -1,4 +1,4 @@
-import {after as afterDemoTests} from "node:test";
+import { after as afterDemoTests } from "node:test";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert";
 import mongoose from "mongoose";
@@ -13,14 +13,14 @@ describe("PHÂN HỆ LẬP & QUẢN TRỊ BẢN ĐỀ XUẤT ĐÀO TẠO 12 MỤ
     try {
       await connectToDatabase();
       await TrainingProposal.deleteMany({ title: /Kiểm thử tự động/ });
-    } catch (_) {}
+    } catch (_) { }
   });
 
   after(async () => {
     try {
       await TrainingProposal.deleteMany({ title: /Kiểm thử tự động/ });
       await mongoose.disconnect();
-    } catch (_) {}
+    } catch (_) { }
   });
 
   it("TC-PROP-01: Tự động sinh Bản thảo Đề xuất 12 mục từ 6 bảng tổng hợp thành công", async () => {
@@ -144,4 +144,4 @@ describe("PHÂN HỆ LẬP & QUẢN TRỊ BẢN ĐỀ XUẤT ĐÀO TẠO 12 MỤ
   });
 });
 
-afterDemoTests(async()=>{await mongoose.disconnect();});
+afterDemoTests(async () => { await mongoose.disconnect(); });

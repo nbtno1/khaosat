@@ -14,6 +14,7 @@ import { HelpCircle, Check } from "lucide-react";
 interface SurveyContainerProps {
   linkMeta: SurveyLinkMeta;
   schemaData: SchemaConfigData;
+  preview?: boolean;
 }
 
 const STEP_TITLES: Record<number, string> = {
@@ -26,10 +27,12 @@ const STEP_TITLES: Record<number, string> = {
 export const SurveyContainer: React.FC<SurveyContainerProps> = ({
   linkMeta,
   schemaData,
+  preview = false,
 }) => {
   const {
     step,
     setStep,
+    checking, recovery, retrySeconds,
     isSubmitting,
     submitSuccess,
     submitError,
@@ -37,6 +40,7 @@ export const SurveyContainer: React.FC<SurveyContainerProps> = ({
     setPart1,
     suggestedWorkgroupIds,
     commonRoleId,
+    hasPositionMapping,
     estimatedMinutes,
     workgroupStatuses,
     updateWorkgroupStatus,
@@ -52,10 +56,13 @@ export const SurveyContainer: React.FC<SurveyContainerProps> = ({
     part4,
     setPart4,
     submitSurvey,
-  } = useSurveyFormState(linkMeta, schemaData);
+  } = useSurveyFormState(linkMeta, schemaData, preview);
 
   const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [previewFinished, setPreviewFinished] = useState(false);
+  const submit = () => preview ? setPreviewFinished(true) : submitSurvey();
 
+  if (checking && !preview) return <p role="status" className="p-6 text-center">Đang kiểm tra trạng thái gửi…</p>;
   if (submitSuccess) {
     return (
       <SurveySuccessModal
@@ -74,6 +81,9 @@ export const SurveyContainer: React.FC<SurveyContainerProps> = ({
 
   return (
     <div className="h-full max-h-screen w-full flex flex-col overflow-hidden civic-ambient-bg">
+      {preview && <p role="status" className="shrink-0 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+        {previewFinished ? "Đã thử đến bước gửi. Dữ liệu xem thử không được lưu." : "Bản xem thử. Câu trả lời không được lưu."}
+      </p>}
       {/* Frosted Top Header with KTNN Identity */}
       <header className="shrink-0 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-7 py-3.5 z-20 civic-top-accent">
         <div className="max-w-[960px] mx-auto flex items-center justify-between gap-4">
@@ -152,12 +162,14 @@ export const SurveyContainer: React.FC<SurveyContainerProps> = ({
           </div>
 
           {/* Independent Scrollable Form Body */}
-          <main
+          {recovery && !preview && <p role="status" className="bg-amber-50 p-3 text-center">{recovery}</p>}
+          <main inert={isSubmitting}
             className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-9 py-6 sm:py-7 [overflow-wrap:anywhere]"
             id="survey-scroll-container"
           >
             {step === 1 && (
               <StepGeneralInfo
+                hasPositionMapping={hasPositionMapping}
                 part1={part1}
                 setPart1={setPart1}
                 linkMeta={linkMeta}
@@ -185,7 +197,7 @@ export const SurveyContainer: React.FC<SurveyContainerProps> = ({
                   setStep(3);
                   scrollToTop();
                 }}
-                onSubmitEarlyExit={submitSurvey}
+                onSubmitEarlyExit={submit}
                 isSubmitting={isSubmitting}
               />
             )}
@@ -218,16 +230,22 @@ export const SurveyContainer: React.FC<SurveyContainerProps> = ({
                 part1={part1}
                 activeWorkgroupsCount={activeWorkgroupIds.length}
                 schemaData={schemaData}
+                onEditPart={target => {
+                  setStep(target);
+                  scrollToTop();
+                }}
                 onBackToPart3={() => {
                   setStep(3);
                   scrollToTop();
                 }}
-                onSubmit={submitSurvey}
+                onSubmit={submit}
                 isSubmitting={isSubmitting}
                 submitError={submitError}
               />
             )}
           </main>
+          {retrySeconds > 0 && <div role="status" className="shrink-0 bg-amber-50 p-3 text-center text-amber-950">Máy chủ đang bận hoặc mất kết nối. Tự gửi lại sau {retrySeconds} giây. Vui lòng giữ trang mở.</div>}
+          {step === 2 && submitError && <div role="alert" className="shrink-0 p-3 text-center text-red-800">{submitError}</div>}
         </div>
       </div>
 

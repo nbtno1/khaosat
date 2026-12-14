@@ -37,3 +37,12 @@ dist/
 # Local review and browser artifacts
 /output/
 /.playwright-cli/
+
+/backups/
+*.enc
+
+# Windows service secrets
+app.env
+backup.env
+restore.env
+bootstrap.env

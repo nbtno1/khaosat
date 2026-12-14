@@ -9,6 +9,8 @@ export interface ISurveyLink extends Document {
   token: string;
   qrCodeDataUrl?: string;
   status: SurveyLinkStatus;
+  openFrom?: Date | null;
+  openUntil?: Date | null;
   isPilot: boolean;
   totalSubmissions: number;
   lastSubmissionAt?: Date;
@@ -28,6 +30,8 @@ const SurveyLinkSchema = new Schema<ISurveyLink>(
       enum: ["ACTIVE", "PAUSED", "EXPIRED"],
       default: "ACTIVE",
     },
+    openFrom: { type: Date, default: null },
+    openUntil: { type: Date, default: null },
     isPilot: { type: Boolean, default: false },
     totalSubmissions: { type: Number, default: 0 },
     lastSubmissionAt: { type: Date },

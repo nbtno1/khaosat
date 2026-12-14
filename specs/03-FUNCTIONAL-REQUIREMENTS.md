@@ -99,17 +99,17 @@ Tài liệu đặc tả toàn bộ các yêu cầu chức năng của hệ thố
 
 ## MODULE D: CỔNG KHẢO SÁT DÀNH CHO CÁN BỘ (PUBLIC SURVEY PORTAL)
 
-### FR-009: Hiển thị Động và Sắp xếp Nhóm công việc theo Vị trí
-- **Mục tiêu:** Tối ưu hóa trải nghiệm người dùng, tự động đưa các nhóm công việc liên quan lên trước.
+### FR-009 — Hiển thị nhóm công việc theo vị trí
+- **Mục tiêu:** Giới hạn câu hỏi theo nhóm công việc áp dụng cho vị trí được chọn.
 - **Người sử dụng:** Cán bộ tham gia khảo sát.
 - **Dữ liệu đầu vào:** Vị trí đã chọn ở Câu 3.
 - **Quy trình xử lý:**
-  1. Lấy danh sách nhóm gợi ý của vị trí.
-  2. Sắp xếp lại danh sách 16 nhóm: đưa các nhóm gợi ý lên trước, các nhóm còn lại xếp tiếp sau.
-  3. Render đủ 16 nhóm, hiển thị mô tả rõ ràng.
-  4. Mặc định chưa chọn radio nào ở cả 4 cột.
-- **Acceptance Criteria:** Người dùng có thể chọn bất kỳ nhóm nào, không bị gò bó bởi gợi ý.
-- **Nguồn tài liệu:** `Bộ phiếu hướng dẫn trả lời.docx` Phụ lục Mục 1.
+  1. Lấy ánh xạ nhóm công việc của vị trí trong phiên bản bộ phiếu của đợt.
+  2. Vị trí chuẩn chỉ hiển thị các nhóm gợi ý. Nhóm ngoài ánh xạ được ghi nhận là không được giao.
+  3. Vị trí khác hiển thị đủ 16 nhóm. Vị trí chuẩn thiếu cấu hình hiển thị thông báo hướng dẫn liên hệ đầu mối.
+  4. Các nhóm được hiển thị mặc định chưa chọn trạng thái. Máy chủ kiểm tra các nhóm và lựa chọn khi nhận phiếu.
+- **Nghiệm thu:** Kiểm tra vị trí chuẩn có ánh xạ, vị trí khác có đủ 16 nhóm, vị trí chuẩn thiếu ánh xạ và payload chứa nhóm không áp dụng.
+- **Căn cứ:** [Spec 25 — Quy tắc đã chốt cho bản demo](25-DEMO-APPROVED-RELEASE-RULES.md).
 
 ### FR-010: Xử lý Điều kiện Rẽ nhánh & Kết thúc Sớm (Early Exit / Termination)
 - **Mục tiêu:** Giảm tải thời gian khảo sát cho đối tượng không thuộc phạm vi công việc.

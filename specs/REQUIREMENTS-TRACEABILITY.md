@@ -103,3 +103,47 @@ Bằng chứng tại `docs/evidence/analytics-polish/qa.json`.
 | Chú giải và tài liệu | `AnalyticsTablesViewer.tsx`, `AnalyticsNumberHelp.tsx`, `SystemGuideService`, file giới thiệu và prompt | Cả ba vai trò, chú giải, hướng dẫn, ảnh nhúng, mục lục, in A4 và tên file rà soát |
 
 Bằng chứng tại `docs/evidence/demo-single-report/qa.json`.
+
+## TASK-033 — Spec 25
+
+| Yêu cầu | Mã nguồn | Kiểm thử |
+|---|---|---|
+| L01, L09 / AC-31 | `survey-position.ts`, `validations/survey-context.ts`, `public-survey-data.service.ts`, API nộp phiếu | Vị trí chuẩn và vị trí khác, tỉnh và phiên bản, dữ liệu phiếu gốc |
+| L02 / AC-32 | `admin-policy.ts`, `/admin/users`, API `users` và SMTP | Tạo đúng địa bàn, API danh sách và SMTP chặn Trường |
+| L03 / AC-33 | `admin-report.service.ts`, `report-scope.ts`, `report-archive.service.ts`, API xuất | Excel đối chiếu màn hình, xuất gốc và kho theo quyền, ZIP lưu tải lại trùng byte |
+| L04 / AC-34 | `training-proposal.service.ts`, `published-proposal.ts`, API duyệt và Word | Nháp, duyệt một lần, bản tải Đơn vị và quyền địa bàn |
+| D01, D02, D07 / AC-35 | `Dockerfile`, `docker-compose.yml`, `scripts/seed.ts`, `package-lock.json` | Seed lặp, build, kiểm tra Compose, npm audit |
+
+Kiểm thử tích hợp tại `tests/api/approved-demo-release.test.ts`.
+
+## TASK-034 — Spec 26
+
+| Mã | Mã nguồn và bằng chứng |
+|---|---|
+| UI-01/02 | `login/page.tsx`, `LoginForm.tsx`, khung quản trị. Kiểm tra hai cấu hình runtime. |
+| L05, UI-13–16 | API nộp phiếu, `SurveyResponse`, `useSurveyFormState`, các bước khảo sát. Kiểm tra gửi lại cùng mã và điều hướng bằng bàn phím. |
+| L06, UI-07/09 | Service cấu hình, benchmark, tổng hợp và đề xuất. Kiểm tra căn cứ bằng báo cáo công bố, quyền xem thử và Word. |
+| L07, UI-08/12 | Service danh mục và nhật ký. Kiểm tra quyền xem dự kiến đồng bộ, ngày giờ và màn rỗng. |
+| L08, UI-03/04/06 | `survey-window.ts`, trang đợt, tiến độ và Phân tích. Kiểm tra lịch tương lai, QR đúng nguồn và giảm chiều cao vùng lọc dành cho điện thoại. |
+
+## Spec 27 · TASK-035
+
+| Mục | Cài đặt | Bằng chứng |
+|---|---|---|
+| D03, AC-42–43 | User, account-mail.service, email.service, instrumentation, AccountForm, SmtpDialog, rate-limit | tests/api/operations.test.ts, tests/api/approved-demo-release.test.ts, kiểm thử ba vai trò |
+| D04, D06, D07, AC-44 | package-lock, next.config, layout, UnitSurveyActions, ProposalBasis, API users | build, lint, typecheck, audit, kiểm tra Word/Excel/ZIP |
+| D05, AC-45 | api/health, lib/operations, scripts/snapshot.cjs, scripts/systemd | tests/api/operations.test.ts, buoc2-20261213/restore.log |
+| H01–H04, AC-46 | survey/submit, survey-retry, useSurveyFormState, SurveyContainer, public-survey-data | survey-retry.test.ts, kiểm tra phát lại mã |
+| H05–H08, AC-47 | db.ts, cluster.cjs, Dockerfile, docker-compose.yml, DEPLOY.md | ../../DOCS-KHAOSAT/05-tai-moi/ket-qua.html |
+
+## 13/12/2026 • Hàng chờ email
+
+AC-48 · Spec 29 · src/instrumentation.ts, src/lib/operations.ts · tests/mail-startup.test.ts, tests/api/operations.test.ts và bằng chứng 09-email.
+
+## 13/12/2026 • Windows Server
+
+AC-49 · Spec 30 · scripts/windows · DOCS-KHAOSAT/10-windows.
+
+## 13/12/2026 • Chốt A01–C03
+
+AC-50 · Spec 31 · scripts/seed.ts, campaigns/overview, CampaignActions, report-archive, survey/receipt, scripts/windows · tests/api/release31.test.ts.

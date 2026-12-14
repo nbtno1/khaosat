@@ -30,6 +30,9 @@ type ReviewResponse = Pick<InternalResponse, "_id" | "reviewStatus" | "reviewRev
   reviewed: boolean;
   detail?: InternalResponse;
   sameFormatsAsFirst?: boolean | null;
+  timeGapLabel?: string;
+  experienceLabel?: string;
+  part3ComparisonLabel?: string;
 };
 type ReviewGroup = Pick<DuplicateGroupItem, "duplicateGroupId" | "count" | "provinceName" | "communeName" | "agencyName" | "positionTitle"> & {
   campaign?: string;
@@ -71,7 +74,7 @@ export function DuplicateReviewWorkbench() {
   }, [target]);
 
   // Fetch Duplicate Groups
-  const fetchDuplicates = async () => {
+  const fetchDuplicates = React.useCallback(async () => {
     setIsLoading(true);
     setLoadError('');
     try {
@@ -107,6 +110,7 @@ export function DuplicateReviewWorkbench() {
           responses: item.responses.map(response => ({
             _id: response.id, reviewStatus: response.status, reviewRevision: response.revision,
             reviewHistory: response.history, reviewed: response.reviewed, sameFormatsAsFirst: response.sameFormatsAsFirst,
+            timeGapLabel: response.timeGapLabel, experienceLabel: response.experienceLabel, part3ComparisonLabel: response.part3ComparisonLabel,
           })),
         })));
         const parsedTotals = values.slice(0, 3).map((v) => {
@@ -124,11 +128,11 @@ export function DuplicateReviewWorkbench() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [canOverride, selectedStatus]);
 
   useEffect(() => {
     fetchDuplicates();
-  }, [canOverride, canOverride ? selectedStatus : '']);
+  }, [fetchDuplicates]);
 
   function openDecision(record: ReviewResponse, decision: 'VALID' | 'EXCLUDED') {
     if (record.reviewed && !canOverride) return;
@@ -149,7 +153,10 @@ export function DuplicateReviewWorkbench() {
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
-        if (response.status === 409) await fetchDuplicates();
+        if (response.status === 409) {
+          await fetchDuplicates();
+          throw Error("Phiếu vừa được cập nhật. Lý do đã nhập vẫn được giữ để đối chiếu với quyết định mới.");
+        }
         throw Error(result.error?.message || 'Chưa cập nhật được quyết định.');
       }
       setTarget(null);
@@ -262,11 +269,10 @@ export function DuplicateReviewWorkbench() {
               key={tab.id}
               type="button"
               onClick={() => setSelectedStatus(tab.id)}
-              className={`px-2.5 py-1 rounded-lg text-[15px] font-semibold transition-all cursor-pointer ${
-                selectedStatus === tab.id
+              className={`px-2.5 py-1 rounded-lg text-[15px] font-semibold transition-all cursor-pointer ${selectedStatus === tab.id
                   ? "bg-sky-700 text-white shadow-2xs"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
+                }`}
             >
               {tab.label}
             </button>
@@ -304,229 +310,246 @@ export function DuplicateReviewWorkbench() {
           </div>
         ) : (
           <div className="space-y-3 pb-4">
-          {visibleItems.map((group) => {
-            const isExpanded = expandedGroupId === group.duplicateGroupId;
-            const hasPending = group.responses.some(
-              (r) => canOverride ? r.reviewStatus === "PENDING_REVIEW" : !r.reviewed
-            );
+            {visibleItems.map((group) => {
+              const isExpanded = expandedGroupId === group.duplicateGroupId;
+              const hasPending = group.responses.some(
+                (r) => canOverride ? r.reviewStatus === "PENDING_REVIEW" : !r.reviewed
+              );
 
-            return (
-              <div
-                key={group.duplicateGroupId}
-                className={`bg-white rounded-xl border transition-all shadow-sm overflow-hidden ${
-                  hasPending ? "border-amber-300 ring-1 ring-amber-200" : "border-slate-200"
-                }`}
-              >
-                {/* Header Nhóm nghi trùng */}
-                <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50/60 border-b border-slate-100">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2 py-0.5 rounded text-[15px] font-bold bg-amber-100 text-amber-900 flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3 text-amber-700" />
-                        Nhóm nghi trùng ({group.count} phiếu)
-                      </span>
-                      <span className="text-[15px] font-semibold text-slate-600">
-                        {group.communeName}, {group.provinceName}
-                      </span>
+              return (
+                <div
+                  key={group.duplicateGroupId}
+                  className={`bg-white rounded-xl border transition-all shadow-sm overflow-hidden ${hasPending ? "border-amber-300 ring-1 ring-amber-200" : "border-slate-200"
+                    }`}
+                >
+                  {/* Header Nhóm nghi trùng */}
+                  <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50/60 border-b border-slate-100">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2 py-0.5 rounded text-[15px] font-bold bg-amber-100 text-amber-900 flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3 text-amber-700" />
+                          Nhóm nghi trùng ({group.count} phiếu)
+                        </span>
+                        <span className="text-[15px] font-semibold text-slate-600">
+                          {group.communeName}, {group.provinceName}
+                        </span>
+                      </div>
+
+                      <h3 className="text-[16px] sm:text-base font-bold text-slate-900">
+                        {group.agencyName} —{" "}
+                        <span className="text-sky-800">{group.positionTitle}</span>
+                      </h3>
+
+                      <p className="text-sm text-slate-600">{group.campaign ? group.campaign + " · " : ""}Cùng đợt, xã/phường, cơ quan, vị trí và trạng thái Câu 6.</p>
                     </div>
 
-                    <h3 className="text-[16px] sm:text-base font-bold text-slate-900">
-                      {group.agencyName} —{" "}
-                      <span className="text-sky-800">{group.positionTitle}</span>
-                    </h3>
-
-                    <p className="text-sm text-slate-600">{group.campaign ? group.campaign + " · " : ""}Cùng đợt, xã/phường, cơ quan, vị trí và trạng thái Câu 6.</p>
-                  </div>
-
-                  <div className="flex items-center gap-2 self-start md:self-center">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedGroupId((prev) =>
-                          prev === group.duplicateGroupId ? null : group.duplicateGroupId
-                        )
-                      }
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-white text-slate-700 text-[15px] font-semibold flex items-center gap-1"
-                    >
-                      <span>{isExpanded ? "Thu gọn so sánh" : "So sánh chi tiết"}</span>
-                      {isExpanded ? (
-                        <ChevronUp className="w-3.5 h-3.5" />
-                      ) : (
-                        <ChevronDown className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Side-by-side Diff View khi bung chi tiết */}
-                {isExpanded && (
-                  <div className="p-4 sm:p-6 space-y-4">
-                    <div className="text-[15px] font-semibold text-slate-700 uppercase tracking-wide">
-                      Đối chiếu căn cứ · {group.responses.length} phiếu
+                    <div className="flex items-center gap-2 self-start md:self-center">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedGroupId((prev) =>
+                            prev === group.duplicateGroupId ? null : group.duplicateGroupId
+                          )
+                        }
+                        className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-white text-slate-700 text-[15px] font-semibold flex items-center gap-1"
+                      >
+                        <span>{isExpanded ? "Thu gọn so sánh" : "So sánh chi tiết"}</span>
+                        {isExpanded ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                      </button>
                     </div>
+                  </div>
 
-                    <p className="text-sm text-slate-600">{group.responses.length < 2 ? "Chưa có đủ hai phiếu để đối chiếu trong nhóm này." : "Nếu chưa đủ căn cứ, giữ trạng thái chờ rà soát. "}</p>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {group.responses.map((res, rIdx) => {
-                        const detail = res.detail;
-                        const isValid = res.reviewStatus === "VALID" && (canOverride || res.reviewed);
-                        const isExcluded = res.reviewStatus === "EXCLUDED";
+                  {/* Side-by-side Diff View khi bung chi tiết */}
+                  {isExpanded && (
+                    <div className="p-4 sm:p-6 space-y-4">
+                      <div className="text-[15px] font-semibold text-slate-700 uppercase tracking-wide">
+                        Đối chiếu căn cứ · {group.responses.length} phiếu
+                      </div>
 
-                        return (
-                          <div
-                            key={res._id}
-                            className={`rounded-xl border p-4 space-y-4 transition-all ${
-                              isValid
-                                ? "bg-emerald-50/40 border-emerald-300"
-                                : isExcluded
-                                ? "bg-rose-50/40 border-rose-300 opacity-75"
-                                : "bg-white border-slate-300"
-                            }`}
-                          >
-                            {/* Header Phiếu */}
-                            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                              <div className="space-y-0.5">
-                                <div className="text-[15px] font-bold text-slate-800">
-                                  Phiếu #{rIdx + 1}{detail ? " (ID: " + res._id.substring(0, 8) + "…)" : ""}
-                                </div>
-                                <div className="text-[15px] text-slate-500 flex items-center gap-1">
-                                  <Clock className="w-3 h-3" />
-                                  <span>
-                                    {detail ? new Date(detail.submittedAt).toLocaleString("vi-VN") : rIdx === 0 ? "Nộp trước · Phiếu đối chiếu" : "Nộp sau"}
-                                  </span>
-                                </div>
-                              </div>
+                      <p className="text-sm text-slate-600">{group.responses.length < 2 ? "Chưa có đủ hai phiếu để đối chiếu trong nhóm này." : "Nếu chưa đủ căn cứ, giữ trạng thái chờ rà soát. "}</p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {group.responses.map((res, rIdx) => {
+                          const detail = res.detail;
+                          const isValid = res.reviewStatus === "VALID" && (canOverride || res.reviewed);
+                          const isExcluded = res.reviewStatus === "EXCLUDED";
 
-                              <span
-                                className={`px-2 py-0.5 rounded text-[15px] font-bold ${
-                                  isValid
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : isExcluded
-                                    ? "bg-rose-100 text-rose-800"
-                                    : "bg-amber-100 text-amber-900"
-                                }`}
-                              >
-                                {isValid
-                                  ? "HỢP LỆ"
+                          return (
+                            <div
+                              key={res._id}
+                              className={`rounded-xl border p-4 space-y-4 transition-all ${isValid
+                                  ? "bg-emerald-50/40 border-emerald-300"
                                   : isExcluded
-                                  ? "ĐÃ LOẠI"
-                                  : "CHỜ THẨM TRA"}
-                              </span>
-                            </div>
-
-                            {/* Chi tiết nội dung khai báo */}
-                            {detail ? <div className="space-y-2 text-[15px] text-slate-700">
-                              <div>
-                                <span className="font-semibold text-slate-600">
-                                  Tư cách làm việc:{" "}
-                                </span>
-                                <span>{detail.part1?.capacities?.join(", ") || "—"}</span>
-                              </div>
-
-                              <div>
-                                <span className="font-semibold text-slate-600">
-                                  Kinh nghiệm tài chính:{" "}
-                                </span>
-                                <span>{detail.part1?.experienceYears || "—"}</span>
-                              </div>
-
-                              {/* Đánh giá Phần III */}
-                              <div className="border-t border-slate-200 pt-2 space-y-1">
-                                <div className="font-semibold text-slate-800">
-                                  Phần III: Chi tiết đánh giá ({detail.part3?.length || 0} nhóm việc):
+                                    ? "bg-rose-50/40 border-rose-300 opacity-75"
+                                    : "bg-white border-slate-300"
+                                }`}
+                            >
+                              {/* Header Phiếu */}
+                              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                                <div className="space-y-0.5">
+                                  <div className="text-[15px] font-bold text-slate-800">
+                                    Phiếu #{rIdx + 1}{detail ? " (ID: " + res._id.substring(0, 8) + "…)" : ""}
+                                  </div>
+                                  <div className="text-[15px] text-slate-500 flex items-center gap-1">
+                                    <Clock className="w-3 h-3" />
+                                    <span>
+                                      {detail ? new Date(detail.submittedAt).toLocaleString("vi-VN") : rIdx === 0 ? "Nộp trước · Phiếu đối chiếu" : "Nộp sau"}
+                                    </span>
+                                  </div>
                                 </div>
-                                <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
-                                  {detail.part3?.map((p3: any) => (
-                                    <div
-                                      key={p3.workgroupId}
-                                      className="bg-white p-2 rounded border border-slate-100 space-y-0.5"
-                                    >
-                                      <div className="font-bold text-sky-800">
-                                        {p3.workgroupId} ({p3.status})
-                                      </div>
-                                      <div className="text-slate-600">
-                                        Vai trò: {p3.roles?.join(", ")}
-                                      </div>
-                                      <div className="text-slate-600">
-                                        Mức tự đánh giá:{" "}
-                                        {p3.evaluations
-                                          ?.map(
-                                            (e: any) =>
-                                              `${e.roleId}: Mức ${e.selfAssessedLevel}`
-                                          )
-                                          .join(" | ")}
-                                      </div>
-                                      {p3.difficulties?.length > 0 && (
-                                        <div className="text-amber-800">
-                                          Khó khăn: {p3.difficulties.join(", ")}
-                                        </div>
-                                      )}
-                                    </div>
-                                  ))}
-                                </div>
+
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[15px] font-bold ${isValid
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : isExcluded
+                                        ? "bg-rose-100 text-rose-800"
+                                        : "bg-amber-100 text-amber-900"
+                                    }`}
+                                >
+                                  {isValid
+                                    ? "HỢP LỆ"
+                                    : isExcluded
+                                      ? "ĐÃ LOẠI"
+                                      : "CHỜ THẨM TRA"}
+                                </span>
                               </div>
 
-                              {/* Phần IV */}
-                              <div className="border-t border-slate-200 pt-2 space-y-1">
+                              {/* Chi tiết nội dung khai báo */}
+                              {detail ? <div className="space-y-2 text-[15px] text-slate-700">
                                 <div>
                                   <span className="font-semibold text-slate-600">
-                                    Hình thức học đã chọn:{" "}
+                                    Tư cách làm việc:{" "}
                                   </span>
-                                  <span>{detail.part4?.preferredFormats?.join(", ") || "—"}</span>
+                                  <span>{detail.part1?.capacities?.join(", ") || "—"}</span>
                                 </div>
-                                {detail.part4?.otherOpinions && (
+
+                                <div>
+                                  <span className="font-semibold text-slate-600">
+                                    Kinh nghiệm tài chính:{" "}
+                                  </span>
+                                  <span>{detail.part1?.experienceYears || "—"}</span>
+                                </div>
+
+                                {/* Đánh giá Phần III */}
+                                <div className="border-t border-slate-200 pt-2 space-y-1">
+                                  <div className="font-semibold text-slate-800">
+                                    Phần III: Chi tiết đánh giá ({detail.part3?.length || 0} nhóm việc):
+                                  </div>
+                                  <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                                    {detail.part3?.map((p3: any) => (
+                                      <div
+                                        key={p3.workgroupId}
+                                        className="bg-white p-2 rounded border border-slate-100 space-y-0.5"
+                                      >
+                                        <div className="font-bold text-sky-800">
+                                          {p3.workgroupId} ({p3.status})
+                                        </div>
+                                        <div className="text-slate-600">
+                                          Vai trò: {p3.roles?.join(", ")}
+                                        </div>
+                                        <div className="text-slate-600">
+                                          Mức tự đánh giá:{" "}
+                                          {p3.evaluations
+                                            ?.map(
+                                              (e: any) =>
+                                                `${e.roleId}: Mức ${e.selfAssessedLevel}`
+                                            )
+                                            .join(" | ")}
+                                        </div>
+                                        {p3.difficulties?.length > 0 && (
+                                          <div className="text-amber-800">
+                                            Khó khăn: {p3.difficulties.join(", ")}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                {/* Phần IV */}
+                                <div className="border-t border-slate-200 pt-2 space-y-1">
                                   <div>
                                     <span className="font-semibold text-slate-600">
-                                      Ý kiến khác:{" "}
+                                      Hình thức học đã chọn:{" "}
                                     </span>
-                                    <span className="italic">&quot;{detail.part4.otherOpinions}&quot;</span>
+                                    <span>{detail.part4?.preferredFormats?.join(", ") || "—"}</span>
+                                  </div>
+                                  {detail.part4?.otherOpinions && (
+                                    <div>
+                                      <span className="font-semibold text-slate-600">
+                                        Ý kiến khác:{" "}
+                                      </span>
+                                      <span className="italic">&quot;{detail.part4.otherOpinions}&quot;</span>
+                                    </div>
+                                  )}
+                                </div>
+
+                                {isExcluded && detail.exclusionReason && (
+                                  <div className="text-[15px] text-rose-700 bg-rose-50 p-2 rounded border border-rose-200">
+                                    <strong>Lý do loại trừ: </strong>
+                                    {detail.exclusionReason}
                                   </div>
                                 )}
-                              </div>
-
-                              {isExcluded && detail.exclusionReason && (
-                                <div className="text-[15px] text-rose-700 bg-rose-50 p-2 rounded border border-rose-200">
-                                  <strong>Lý do loại trừ: </strong>
-                                  {detail.exclusionReason}
+                              </div> : <dl className="space-y-2.5 text-[14.5px] text-slate-700">
+                                <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5">
+                                  <dt className="font-semibold text-slate-800">Thời điểm &amp; Độ lệch thời gian nộp</dt>
+                                  <dd className={`mt-0.5 font-medium ${res.timeGapLabel?.includes("giây") ? "text-rose-700 font-bold" : "text-slate-700"}`}>
+                                    {res.timeGapLabel || (rIdx === 0 ? "Phiếu gốc dùng để đối chiếu" : "Nộp sau phiếu #1")}
+                                  </dd>
                                 </div>
-                              )}
-                            </div> : <dl className="space-y-3 text-[15px] text-slate-700">
-                              <div><dt className="font-semibold text-slate-800">Căn cứ gắn cờ</dt><dd>Cùng xã/phường, cơ quan, vị trí và trạng thái công việc Câu 6 trong một đợt.</dd></div>
-                              <div><dt className="font-semibold text-slate-800">Hình thức học so với phiếu đầu</dt><dd>{rIdx === 0 ? "Phiếu dùng để đối chiếu" : res.sameFormatsAsFirst === null ? "Thiếu thông tin đối chiếu" : res.sameFormatsAsFirst ? "Giống phiếu đầu" : "Khác phiếu đầu"}</dd></div>
-                            </dl>}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5">
+                                    <dt className="font-semibold text-slate-800">Thâm niên công tác</dt>
+                                    <dd className="mt-0.5">{res.experienceLabel || "—"}</dd>
+                                  </div>
+                                  <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5">
+                                    <dt className="font-semibold text-slate-800">Hình thức học (Phần IV)</dt>
+                                    <dd className="mt-0.5">{rIdx === 0 ? "Mốc đối chiếu" : res.sameFormatsAsFirst === null ? "—" : res.sameFormatsAsFirst ? "Giống hệt phiếu #1" : "Khác với phiếu #1"}</dd>
+                                  </div>
+                                </div>
+                                <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5">
+                                  <dt className="font-semibold text-slate-800">Đối chiếu nội dung đánh giá (Phần III)</dt>
+                                  <dd className={`mt-0.5 font-medium ${res.part3ComparisonLabel?.includes("100%") ? "text-amber-800 font-bold" : "text-emerald-800"}`}>
+                                    {res.part3ComparisonLabel || "Cùng xã/phường, cơ quan, vị trí và trạng thái Câu 6."}
+                                  </dd>
+                                </div>
+                              </dl>}
 
-                            <ReviewDecisionHistory entries={res.reviewHistory ?? []} reviewed={res.reviewed} />
-                            {/* Hộp Hành động thẩm tra cho phiếu này */}
-                            {(canOverride || !res.reviewed) && <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
-                              <button
-                                type="button"
-                                disabled={isProcessing || (isValid && res.reviewed) || group.responses.length < 2}
-                                onClick={() => openDecision(res, 'VALID')}
-                                className="flex-1 py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[15px] font-semibold shadow-sm transition-all disabled:opacity-40"
-                              >
-                                {res.reviewed ? (isValid ? "Đã chốt tính" : "Sửa thành tính") : "Tính phiếu này"}
-                              </button>
+                              <ReviewDecisionHistory entries={res.reviewHistory ?? []} reviewed={res.reviewed} />
+                              {/* Hộp Hành động thẩm tra cho phiếu này */}
+                              {(canOverride || !res.reviewed) && <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
+                                <button
+                                  type="button"
+                                  disabled={isProcessing || (isValid && res.reviewed) || group.responses.length < 2}
+                                  onClick={() => openDecision(res, 'VALID')}
+                                  className="flex-1 py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[15px] font-semibold shadow-sm transition-all disabled:opacity-40"
+                                >
+                                  {res.reviewed ? (isValid ? "Đã chốt tính" : "Sửa thành tính") : "Tính phiếu này"}
+                                </button>
 
-                              <button
-                                type="button"
-                                disabled={isProcessing || isExcluded || group.responses.length < 2}
-                                onClick={() => openDecision(res, 'EXCLUDED')}
-                                className="flex-1 py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[15px] font-semibold shadow-sm transition-all disabled:opacity-40"
-                              >
-                                {isExcluded ? "Đã chốt loại" : res.reviewed ? "Sửa thành loại" : "Loại trừ phiếu"}
-                              </button>
-                            </div>}
-                          </div>
-                        );
-                      })}
+                                <button
+                                  type="button"
+                                  disabled={isProcessing || isExcluded || group.responses.length < 2}
+                                  onClick={() => openDecision(res, 'EXCLUDED')}
+                                  className="flex-1 py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[15px] font-semibold shadow-sm transition-all disabled:opacity-40"
+                                >
+                                  {isExcluded ? "Đã chốt loại" : res.reviewed ? "Sửa thành loại" : "Loại trừ phiếu"}
+                                </button>
+                              </div>}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <dialog ref={dialog} aria-labelledby="review-decision-title" onCancel={event => { event.preventDefault(); if (!isProcessing) setTarget(null); }}

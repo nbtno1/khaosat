@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { WorkgroupStatus, ALL_WORKGROUP_IDS } from "@/lib/validations/survey.schema";
+import { WorkgroupStatus } from "@/lib/validations/survey.schema";
 import {
   Info,
   ChevronDown,
@@ -76,7 +76,10 @@ export const StepWorkgroups: React.FC<StepWorkgroupsProps> = ({
   const [expandedWgId, setExpandedWgId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const answeredCount = Object.keys(workgroupStatuses).length;
+  const visibleIds = sortedWorkgroups.map((w) => w.id);
+  const answeredCount = visibleIds.filter((id) => Boolean(workgroupStatuses[id])).length;
+  const totalVisible = visibleIds.length;
+  const isAllShown = totalVisible === 16;
   const suggestedSet = new Set(suggestedWorkgroupIds);
 
   const toggleExpand = (id: string) => {
@@ -84,14 +87,15 @@ export const StepWorkgroups: React.FC<StepWorkgroupsProps> = ({
   };
 
   const handleNext = () => {
-    const unanswered = ALL_WORKGROUP_IDS.filter((id) => !workgroupStatuses[id]);
+    const unanswered = visibleIds.filter((id) => !workgroupStatuses[id]);
     if (unanswered.length > 0) {
       const firstUnansweredId = unanswered[0];
       const wgDef = sortedWorkgroups.find((w) => w.id === firstUnansweredId);
       setErrorMsg(
-        `Đồng chí còn ${unanswered.length} nhóm công việc chưa chọn trạng thái (Ví dụ: nhóm ${wgDef?.order || ""}. ${wgDef?.title || firstUnansweredId}). Vui lòng xem xét đủ 16 nhóm.`
+        `Đồng chí còn ${unanswered.length} nhóm công việc chưa chọn trạng thái (Ví dụ: nhóm ${wgDef?.title || firstUnansweredId}). Vui lòng chọn đầy đủ.`
       );
-      scrollToQuestion(`workgroup-${firstUnansweredId}`);
+      scrollToQuestion("survey-workgroup-" + firstUnansweredId, { focus: false });
+      document.getElementById("survey-workgroup-" + firstUnansweredId)?.focus({ preventScroll: true });
       return;
     }
 
@@ -107,15 +111,17 @@ export const StepWorkgroups: React.FC<StepWorkgroupsProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
         <p className="text-[16px] text-slate-600 leading-relaxed">
-          Các nhóm công việc gắn với vị trí của đồng chí đã được xếp lên đầu danh sách. Vui lòng chọn đúng thực tế cho đủ 16 nhóm.
+          {isAllShown
+            ? "Với “Vị trí khác”, hệ thống hiển thị đầy đủ 16 nhóm công việc để đồng chí lựa chọn theo thực tế."
+            : `Hệ thống hiển thị ${totalVisible} nhóm công việc gắn với vị trí của đồng chí. Vui lòng chọn trạng thái thực tế cho từng nhóm.`}
         </p>
         <span className="shrink-0 text-[15px] font-semibold text-[#12457a] bg-[#eaf2fc] px-3.5 py-1.5 rounded-full self-start sm:self-center">
-          Đã chọn: {answeredCount} / 16
+          Đã chọn: {answeredCount} / {totalVisible}
         </span>
       </div>
 
       {errorMsg && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-xl flex items-center gap-3 text-[15.5px] font-medium">
+        <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-xl flex items-center gap-3 text-[15.5px] font-medium">
           <AlertCircle className="w-5 h-5 shrink-0 text-rose-600" />
           <span>{errorMsg}</span>
         </div>
@@ -131,7 +137,8 @@ export const StepWorkgroups: React.FC<StepWorkgroupsProps> = ({
           return (
             <div
               key={wg.id}
-              id={`workgroup-${wg.id}`}
+              id={"survey-workgroup-" + wg.id}
+              tabIndex={-1}
               className={`space-y-3.5 transition-all ${
                 isSuggested
                   ? "bg-gradient-to-r from-[#f1f7fe] to-[#f9fbff] border border-[#c8dcf4] border-l-4 border-l-[#12457a] rounded-[12px] px-4 sm:px-5 py-4 shadow-[0_2px_10px_-4px_rgba(18,69,122,0.12)]"
@@ -217,7 +224,7 @@ export const StepWorkgroups: React.FC<StepWorkgroupsProps> = ({
       </div>
 
       {/* Early Exit Notice */}
-      {isOutOfScope && answeredCount === 16 && (
+      {isOutOfScope && answeredCount === totalVisible && (
         <div className="bg-emerald-50 border border-emerald-200 p-5 rounded-xl space-y-2 text-emerald-900">
           <div className="flex items-center gap-2 font-bold text-[17px]">
             <Info className="w-5 h-5 text-emerald-600" />
@@ -240,7 +247,7 @@ export const StepWorkgroups: React.FC<StepWorkgroupsProps> = ({
           <span>Quay lại</span>
         </button>
 
-        {isOutOfScope && answeredCount === 16 ? (
+        {isOutOfScope && answeredCount === totalVisible ? (
           <button
             type="button"
             disabled={isSubmitting}

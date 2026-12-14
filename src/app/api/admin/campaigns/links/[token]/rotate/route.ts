@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { CampaignLinkService } from "@/services/campaign-link.service";
 import { logActionFromRequest } from "@/lib/audit-logger";
+import { resolvePublicOrigin } from "@/lib/request-origin";
 
 export async function POST(
   req: NextRequest,
@@ -21,9 +22,7 @@ export async function POST(
     }
 
     const { token } = await params;
-    const host = req.headers.get("host") || "localhost:3000";
-    const protocol = req.headers.get("x-forwarded-proto") || "http";
-    const baseUrl = `${protocol}://${host}`;
+    const baseUrl = resolvePublicOrigin(req);
 
     const rotated = await CampaignLinkService.rotateToken(token, baseUrl);
 

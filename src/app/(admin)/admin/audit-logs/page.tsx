@@ -75,9 +75,12 @@ export default function AuditLogsPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   // Filter states
+  const [submitted, setSubmitted] = useState("");
   const [search, setSearch] = useState("");
   const [moduleFilter, setModuleFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   // Detail Modal state
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
@@ -109,16 +112,18 @@ export default function AuditLogsPage() {
 
   // 2. Fetch danh sách log
   const fetchLogs = useCallback(
-    async (currentPage = page) => {
+    async (currentPage: number) => {
       if (isAccessDenied) return;
       setIsLoading(true);
       try {
         const query = new URLSearchParams({
           page: String(currentPage),
           limit: String(limit),
-          search: search.trim(),
+          search: submitted.trim(),
           module: moduleFilter,
           status: statusFilter,
+          startDate,
+          endDate,
         });
 
         const res = await fetch(`/api/admin/audit-logs?${query.toString()}`);
@@ -142,7 +147,7 @@ export default function AuditLogsPage() {
         setIsLoading(false);
       }
     },
-    [isAccessDenied, page, limit, search, moduleFilter, statusFilter]
+    [isAccessDenied, limit, submitted, moduleFilter, statusFilter, startDate, endDate]
   );
 
   useEffect(() => {
@@ -150,12 +155,13 @@ export default function AuditLogsPage() {
       fetchLogs(1);
       setPage(1);
     }
-  }, [isCheckingAuth, isAccessDenied, moduleFilter, statusFilter]);
+  }, [isCheckingAuth, isAccessDenied, fetchLogs]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
-    fetchLogs(1);
+    if (submitted === search) void fetchLogs(1);
+    else setSubmitted(search);
   };
 
   const handlePageChange = (newPage: number) => {
@@ -185,7 +191,7 @@ export default function AuditLogsPage() {
 
     const rows = logs.map((l) => [
       l._id,
-      new Date(l.createdAt).toLocaleString("vi-VN"),
+      new Date(l.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
       l.username,
       l.userFullName || "",
       l.userRole || "",
@@ -282,6 +288,12 @@ export default function AuditLogsPage() {
         return "bg-emerald-50 text-emerald-700 border-emerald-200";
       case "CAMPAIGN":
         return "bg-cyan-50 text-cyan-700 border-cyan-200";
+      case "USER_ADMIN":
+        return "bg-blue-50 text-blue-700 border-blue-200";
+      case "TRAINING_PROPOSAL":
+        return "bg-teal-50 text-teal-700 border-teal-200";
+      case "QUESTION_CONFIG":
+        return "bg-indigo-50 text-indigo-700 border-indigo-200";
       case "SYSTEM":
         return "bg-slate-100 text-slate-700 border-slate-300";
       default:
@@ -327,9 +339,6 @@ export default function AuditLogsPage() {
               Nhật ký Hệ thống (Audit Logs)
             </h1>
           </div>
-          <p className="text-[15px] text-slate-500 mt-1">
-            Ghi nhận toàn diện lịch sử đăng nhập, truy cập và các thao tác thay đổi dữ liệu trên hệ thống
-          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -452,6 +461,9 @@ export default function AuditLogsPage() {
               <option value="DUPLICATES">Rà soát nghi trùng (DUPLICATES)</option>
               <option value="ANALYTICS">Báo cáo & Xuất Excel (ANALYTICS)</option>
               <option value="CAMPAIGN">Đợt khảo sát & QR (CAMPAIGN)</option>
+              <option value="USER_ADMIN">Tài khoản người dùng (USER_ADMIN)</option>
+              <option value="TRAINING_PROPOSAL">Đề xuất đào tạo (TRAINING_PROPOSAL)</option>
+              <option value="QUESTION_CONFIG">Cấu hình Câu 2–3 (QUESTION_CONFIG)</option>
               <option value="SYSTEM">Hệ thống (SYSTEM)</option>
             </select>
           </div>
@@ -472,6 +484,17 @@ export default function AuditLogsPage() {
         </div>
       </div>
 
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-700">
+        <label className="flex items-center gap-2">Từ ngày
+          <input type="date" value={startDate} max={endDate || undefined} onChange={e => setStartDate(e.target.value)}
+            className="min-h-9 rounded-lg border border-slate-300 px-2" />
+        </label>
+        <label className="flex items-center gap-2">Đến ngày
+          <input type="date" value={endDate} min={startDate || undefined} onChange={e => setEndDate(e.target.value)}
+            className="min-h-9 rounded-lg border border-slate-300 px-2" />
+        </label>
+        <span className="text-slate-500">Giờ Việt Nam</span>
+      </div>
       {/* 4. MAIN DATA WORKSPACE (FLEX-1 MIN-H-0 OVERFLOW-HIDDEN) */}
       <div className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col overflow-hidden">
         {/* Scrollable Table Area */}
@@ -512,13 +535,14 @@ export default function AuditLogsPage() {
                     <td className="py-2.5 px-3 whitespace-nowrap text-slate-600">
                       <div className="font-mono text-[14px] font-semibold text-slate-800">
                         {new Date(log.createdAt).toLocaleTimeString("vi-VN", {
+                          timeZone: "Asia/Ho_Chi_Minh",
                           hour: "2-digit",
                           minute: "2-digit",
                           second: "2-digit",
                         })}
                       </div>
                       <div className="text-[13.5px] text-slate-400">
-                        {new Date(log.createdAt).toLocaleDateString("vi-VN")}
+                        {new Date(log.createdAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
                       </div>
                     </td>
 
@@ -662,7 +686,7 @@ export default function AuditLogsPage() {
                 <div>
                   <span className="text-[13.5px] font-bold text-slate-400 uppercase">Thời gian:</span>
                   <div className="font-semibold text-slate-800 mt-0.5">
-                    {new Date(selectedLog.createdAt).toLocaleString("vi-VN")}
+                    {new Date(selectedLog.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
                   </div>
                 </div>
                 <div>
@@ -719,12 +743,12 @@ export default function AuditLogsPage() {
               )}
 
               {selectedLog.details && Object.keys(selectedLog.details).length > 0 && (
-                <div>
-                  <span className="text-[13.5px] font-bold text-slate-400 uppercase tracking-wider">Dữ liệu chi tiết (Metadata Payload):</span>
+                <details>
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-700">Chi tiết sự kiện</summary>
                   <pre className="mt-1 p-3 rounded-xl bg-slate-900 text-emerald-400 font-mono text-[14px] overflow-x-auto leading-relaxed">
                     {JSON.stringify(selectedLog.details, null, 2)}
                   </pre>
-                </div>
+                </details>
               )}
             </div>
 

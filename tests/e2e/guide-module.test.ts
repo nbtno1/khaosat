@@ -2,6 +2,9 @@ import mongooseForTestCleanup from "mongoose";
 import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { SurveyGuideModal } from "../../src/components/survey/SurveyGuideModal";
 import { SystemGuideService } from "../../src/services/system-guide.service";
 
 async function runGuideModuleTests() {
@@ -54,18 +57,11 @@ async function runGuideModuleTests() {
 
   console.log("\n[TEST 3] Kiểm tra Component Modal Hướng dẫn Làm bài Khảo sát (SurveyGuideModal)");
   {
-    const modalPath = path.join(process.cwd(), "src/components/survey/SurveyGuideModal.tsx");
-    assert.ok(fs.existsSync(modalPath), "File SurveyGuideModal.tsx phải tồn tại");
-
-    const content = fs.readFileSync(modalPath, "utf-8");
-    assert.ok(content.includes("Hướng dẫn Điền Phiếu Khảo sát (Phiên bản 3.3)"));
-    assert.ok(content.includes("Bước 1: Khai báo Thông tin Chung"));
-    assert.ok(content.includes("Bước 2: Xác định Tình trạng 16 Nhóm Công việc"));
-    assert.ok(content.includes("Bước 3: Tự Đánh giá Năng lực & Nhu cầu Học"));
-    assert.ok(content.includes("Bước 4: Đề xuất Hình thức Học & Gửi Phiếu"));
-    assert.ok(content.includes("Quy tắc Kết thúc Sớm (Ngoài phạm vi)"));
-    assert.ok(content.includes("Ràng buộc chọn Khó khăn tại Câu 10"));
-    assert.ok(content.includes("Chính sách Bảo mật Quyền riêng tư (Zero-PII)"));
+    const content = renderToStaticMarkup(createElement(SurveyGuideModal, { isOpen: true, onClose: () => {} }));
+    for (const label of ["Thông tin chung", "Nhóm công việc theo vị trí", "Đánh giá", "Hình thức học", "Vị trí khác", "đủ 16 nhóm", "Kết thúc sớm", "Đóng hướng dẫn"]) {
+      assert.ok(content.includes(label), `Hướng dẫn thiếu nội dung ${label}`);
+    }
+    assert.equal(renderToStaticMarkup(createElement(SurveyGuideModal, { isOpen: false, onClose: () => {} })), "");
     console.log("  ✓ SurveyGuideModal tích hợp đầy đủ 4 bước làm bài, các quy tắc và FAQ (PASS)");
   }
 

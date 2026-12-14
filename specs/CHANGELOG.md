@@ -479,3 +479,39 @@ Toàn bộ các thay đổi về đặc tả kỹ thuật, kiến trúc và mã 
 
 - Demo dùng một cách xem B1–B6, với số tổng hợp đầy đủ trong địa bàn và đợt. Đồng bộ Tổng quan, chỉ số nghi trùng, hướng dẫn và Xuất Excel 6 bảng.
 - Bổ sung prompt Antigravity có yêu cầu nộp một file rà soát. Cập nhật file giới thiệu cuộc họp và ảnh minh họa từ demo.
+
+## TASK-033
+
+- Áp dụng kiểm tra ngữ cảnh phiếu theo link và vị trí. Lưu câu trả lời gốc kèm dấu cấu hình, xuất dữ liệu gốc và lịch sử thẩm tra theo quyền Cục.
+- Giới hạn quyền tài khoản Trường. Khôi phục một bước duyệt đề xuất và chỉ công bố bản đã duyệt cho Đơn vị tại tỉnh được giao.
+- Áp dụng bảo vệ nhóm nhỏ trên demo. Bổ sung tải lại kỳ B1–B6 kèm mã phiếu căn cứ.
+- Bổ sung cấu hình production, tách bootstrap khỏi container chạy app, nâng Mongoose/MongoDB driver và đồng bộ hướng dẫn vận hành.
+
+## TASK-034
+
+- Ba tùy chọn điền nhanh đăng nhập chỉ được máy chủ gửi ở chế độ demo riêng. Bổ sung nhận biết phiên đã hết hạn và focus vào lỗi.
+- Đề xuất Trường dùng số liệu công bố với trạng thái ẩn riêng, có thời điểm chốt và tên đã biên tập trong Word. Link và QR dùng URL công bố, lịch hiển thị theo hiệu lực và giờ Việt Nam.
+- Một lượt gửi có khóa chống ghi lặp. Bộ đếm tiến độ theo phiếu đã lưu. Tách dữ liệu log mẫu ra khỏi thao tác đọc và chặn fallback ghi tạm trên production.
+- Bản bộ phiếu đã duyệt được khóa. Phiên bản nhân bản mang ánh xạ vị trí và benchmark. Báo cáo dùng danh mục của phiên bản đã chọn. Cục xem thử bộ phiếu theo tỉnh và xem trước thay đổi danh mục.
+- Thu gọn bộ lọc B1–B6 trên điện thoại, thêm lọc ngày cho nhật ký và bổ sung điều hướng sửa phiếu trước khi gửi.
+
+## 13/12/2026 · Bước 2
+
+Tài khoản mới kích hoạt qua thư. Bổ sung quên mật khẩu, gửi lại, SMTP TLS và hàng chờ. Thay đổi khóa SMTP cần nhập lại mật khẩu trong cấu hình. Thêm hạn mức, kiểm tra tiến trình, DB, sự kiện lỗi và backup mã hóa. Cập nhật thư viện, phông chữ và quy trình lint. Xem docs/CAU-HINH-EMAIL.md và DEPLOY.md.
+
+
+## H01–H08 • 13/12/2026
+
+Áp dụng hạn mức theo liên kết, tự gửi lại, truy vấn chọn trường và đọc bộ phiếu từ bộ đệm. Thêm tùy chọn APP_WORKERS, MONGO_POOL_SIZE, SURVEY_SHARED_RPM và SURVEY_IP_RPM. Không đổi cấu trúc phiếu. Xem DEPLOY.md.
+
+## 13/12/2026 • Hàng chờ email
+
+Chờ kết nối DB đầu tiên. Tách db.unavailable và email.worker, bổ sung chẩn đoán theo tiến trình.
+
+## 13/12/2026 • Windows Server
+
+Bổ sung scripts/windows và tài liệu triển khai Windows Server, giữ cấu hình Linux tham khảo.
+
+## 13/12/2026 • Chốt A01–C03
+
+Cục tạo đợt theo danh mục đang hoạt động, chọn địa bàn, chỉ tiêu và loại QR. Phiếu có dấu nội dung. Hồ sơ kỳ có phân trang. Thêm kiểm tra gói Windows và tách lịch sao lưu.

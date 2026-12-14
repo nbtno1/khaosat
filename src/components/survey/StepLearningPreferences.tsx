@@ -13,6 +13,7 @@ interface StepLearningPreferencesProps {
   activeWorkgroupsCount: number;
   schemaData: SchemaConfigData;
   onBackToPart3: () => void;
+  onEditPart: (step: 1 | 2 | 3) => void;
   onSubmit: () => void;
   isSubmitting: boolean;
   submitError: string | null;
@@ -25,6 +26,7 @@ export const StepLearningPreferences: React.FC<StepLearningPreferencesProps> = (
   activeWorkgroupsCount,
   schemaData,
   onBackToPart3,
+  onEditPart,
   onSubmit,
   isSubmitting,
   submitError,
@@ -171,6 +173,13 @@ export const StepLearningPreferences: React.FC<StepLearningPreferencesProps> = (
         </div>
       </section>
 
+      <nav aria-label="Sửa nội dung phiếu" className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-[#12457a]">
+        {(["Thông tin chung", "Nhóm công việc", "Đánh giá"] as const).map((label, index) => {
+          const part = ([1, 2, 3] as const)[index];
+          return <button type="button" key={part} className="min-h-9 underline" disabled={isSubmitting}
+            onClick={() => onEditPart(part)}>Sửa {label.toLocaleLowerCase("vi-VN")}</button>;
+        })}
+      </nav>
       {/* Navigation & Submit */}
       <div className="survey-actions pt-7 flex items-center justify-between gap-4">
         <button
@@ -189,7 +198,7 @@ export const StepLearningPreferences: React.FC<StepLearningPreferencesProps> = (
           className="h-[52px] px-7 sm:px-8 rounded-[11px] bg-gradient-to-b from-[#18804e] to-[#12633c] hover:from-[#157347] hover:to-[#0f5132] text-white font-semibold text-[17.5px] shadow-[0_6px_16px_-4px_rgba(18,99,60,0.38)] inline-flex items-center gap-2.5 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
         >
           <Send className="w-5 h-5" />
-          <span>{isSubmitting ? "Đang gửi phiếu..." : "Xác nhận & Gửi phiếu"}</span>
+          <span>{isSubmitting ? "Đang gửi phiếu..." : submitError ? "Thử gửi lại" : "Xác nhận & Gửi phiếu"}</span>
         </button>
       </div>
     </div>

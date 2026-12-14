@@ -7,6 +7,8 @@ import {getPublicSurveyData} from "@/services/public-survey-data.service";
 
 import { AlertCircle } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Khảo sát Nhu cầu Đào tạo Cấp Xã — Kiểm toán nhà nước",
   description:

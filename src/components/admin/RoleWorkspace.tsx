@@ -10,6 +10,7 @@ export function useReadOnlyData<T>(url: string) {
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
+    if (!url) return;
     const controller = new AbortController();
     async function load() {
       setLoading(true);

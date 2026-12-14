@@ -34,12 +34,14 @@ Quy tắc này áp dụng cho mọi thao tác phát triển và kiểm thử tro
    - Vùng nội dung dài phải sử dụng container con `flex-1 min-h-0 overflow-y-auto` với thanh cuộn nội bộ; bảng dữ liệu phải có `sticky thead`.
 6. **Tối ưu Chuyển Tab (Progressive Item Rendering):**
    - Khi giao diện có nhiều tab hoặc danh sách dài có nhiều icon/inputs phức tạp (ví dụ `/admin/questions`, `/admin/analytics`, `/admin/administrative-units`), bắt buộc áp dụng hook `useProgressiveItems` để hiển thị ngay 3-6 item đầu tiên trong < 16ms, sau đó render dần các item còn lại, tránh hiện tượng đơ trình duyệt.
-7. **Phân quyền ba nhóm (Spec 18, ADR-016 — duyệt 23/11/2026):**
-   - TECHNICAL_ADMIN (Cục) toàn quyền, độc quyền quản lý tài khoản và xem nhật ký.
-   - SCHOOL_VIEWER (Trường) đọc các mục được cấp và thẩm tra, chốt phiếu nghi trùng theo Spec 20. Các tác vụ khác giữ quyền chỉ đọc. TECHNICAL_ADMIN (Cục) kiểm tra và sửa chốt kèm lý do.
-   - LOCAL_COORDINATOR chỉ đọc Tổng quan/B1–B6 của địa bàn được gán và hướng dẫn; scope trống không là ALL.
+7. **Phân quyền ba nhóm (Spec 18, Spec 20 và Spec 25):**
+   - TECHNICAL_ADMIN (Cục) quản lý mọi tài khoản, SMTP, dữ liệu gốc, lưu kỳ báo cáo và nhật ký.
+   - SCHOOL_VIEWER (Trường) tạo tài khoản Đơn vị trong tỉnh được giao, thẩm tra và chốt phiếu nghi trùng theo Spec 20. Cục kiểm tra và sửa chốt kèm lý do. Trường hoặc Cục duyệt đề xuất một lần để công bố.
+   - LOCAL_COORDINATOR đọc Tổng quan/B1–B6 đã bảo vệ và xem, tải đề xuất đã duyệt của địa bàn được gán. Tài khoản thiếu địa bàn không có quyền đọc toàn hệ thống.
    - Mọi API kiểm tra quyền và phạm vi ở server; dữ liệu nhóm nhỏ và chỉ số suy ra được bảo vệ trước khi gửi. Role cũ giữ bản ghi nhưng chỉ còn góc nhìn báo cáo, không tự cấp lại quyền Dual-Admin.
-   - Nhật ký ngoài quyền trả 403 và ghi cảnh báo. Cách cấp phát đăng nhập chính thức chưa chốt; tài khoản/mật khẩu demo chỉ thuộc DB local riêng.
+   - Nhật ký ngoài quyền trả 403 và ghi cảnh báo. Tài khoản mới dùng liên kết kích hoạt của Spec 27. tài khoản/mật khẩu demo chỉ thuộc DB local riêng.
+8. **Đồng bộ bắt buộc Sổ tay Đặc tả Quản trị sống (`SO-TAY-DAC-TA-QUAN-TRI-HE-THONG.html`):**
+   - Mỗi khi sửa đổi bất kỳ giao diện, API, service, model hoặc ma trận quyền RBAC nào của phần Quản trị, bắt buộc cập nhật đồng bộ ngay vào file `D:/KTNN/Đà Nẵng/Phiếu khảo sát/PM-aTrung/SO-TAY-DAC-TA-QUAN-TRI-HE-THONG.html` (kèm dòng nhật ký ở Tab 6) để tài liệu tra cứu luôn khớp 100% với code.
 
 ## 3. QUY TRÌNH QUẢN LÝ THAY ĐỔI SPEC
 1. Khi phát hiện yêu cầu mới hoặc mâu thuẫn nghiệp vụ:

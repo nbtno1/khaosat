@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeAdmin } from "@/lib/admin-access";
-import { isIsolatedAdminDemo } from "@/lib/admin-demo-env";
 import { reportScope } from "@/lib/report-scope";
-import { Campaign } from "@/models/Campaign";
-import { AnalyticsAggregationService } from "@/services/analytics-aggregation.service";
-import { publishAnalytics } from "@/services/admin-report.service";
+import { ReportVersionError } from "@/services/analytics-aggregation.service";
+import { runReport } from "@/services/report-queue";
 
 export async function GET(request: NextRequest) {
   const access = await authorizeAdmin(request, "analytics", "GET");
@@ -22,18 +20,14 @@ export async function GET(request: NextRequest) {
 
   try {
     const technical = access.session.role === "TECHNICAL_ADMIN";
-    const campaignId = scope.filter.campaignId;
-    if (!technical && campaignId && !(await Campaign.exists({ _id: campaignId, status: { $in: ["OPEN", "CLOSED"] } }))) {
-      return NextResponse.json({ success: false, error: "Đợt khảo sát nằm ngoài phạm vi công bố." }, { status: 403 });
-    }
     const query = request.nextUrl.searchParams;
     const requestedProtected = query.get("visibility") === "protected";
     const useRawContract = technical && !requestedProtected && query.get("view") !== "workspace";
-    const protect = !isIsolatedAdminDemo() && (!technical || requestedProtected);
-    const all = await AnalyticsAggregationService.generateAllTables(scope.filter);
-    const data = useRawContract ? all : publishAnalytics(all, scope.label, protect, technical);
+    const protect = !technical || requestedProtected;
+    const data = await runReport({ scope, protect, technical, format: useRawContract ? "raw" : "tables" });
     return NextResponse.json({ success: true, data }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    if (error instanceof ReportVersionError) return NextResponse.json({ success: false, error: error.message }, { status: 409 });
     return NextResponse.json({ success: false, error: "Không thể tổng hợp dữ liệu. Vui lòng thử lại." }, { status: 503 });
   }
 }

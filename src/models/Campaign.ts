@@ -15,6 +15,7 @@ export interface ICampaign extends Document {
   startDate: Date;
   endDate: Date;
   status: CampaignStatus;
+  openingUntil?: Date;
   participatingProvinces: IParticipatingProvince[];
   description?: string;
   createdBy?: Types.ObjectId;
@@ -38,6 +39,7 @@ const CampaignSchema = new Schema<ICampaign>(
     schemaVersion: { type: String, required: true, default: "3.3" },
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
+    openingUntil: Date,
     status: {
       type: String,
       enum: ["DRAFT", "OPEN", "CLOSED", "ARCHIVED"],

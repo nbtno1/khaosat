@@ -137,3 +137,5 @@ label:has(input:focus-visible) { outline: 3px solid #1d63b8; outline-offset: 3px
   border-radius: 12px;
   scroll-margin-top: 24px;
 }
+
+:root { --font-be-vietnam: "Be Vietnam Pro", Arial, sans-serif; }

@@ -108,7 +108,7 @@ export class SystemGuideService {
         ],
         operationalRules: [
           "Bắt buộc chọn Tỉnh, Xã, Cơ quan, Vị trí và Tư cách tại Phần I.",
-          "Nếu cả 16 nhóm đều là 'Chỉ phối hợp' hoặc 'Không được giao', bài khảo sát kết thúc sau Câu 7.",
+          "Nếu mọi nhóm công việc được hiển thị đều là 'Chỉ phối hợp' hoặc 'Không được giao', bài khảo sát kết thúc sau Câu 7.",
           "Mục 'Không gặp khó khăn đáng kể' có tính độc quyền, không được chọn kèm khó khăn khác.",
         ],
         apiEndpoints: [
@@ -124,7 +124,7 @@ export class SystemGuideService {
         route: "/admin/dashboard",
         icon: "LayoutDashboard",
         description:
-          "Giám sát số lượng phiếu tiếp nhận trên toàn quốc và 34 tỉnh/thành phố, so sánh với chỉ tiêu và hiển thị biểu đồ phân tích.",
+          "Giám sát số lượng phiếu tiếp nhận và độ phủ 3.321 xã, phường theo cơ chế triển khai cuốn chiếu từng tỉnh, thành phố.",
         allowedRoles: [
           ROLE_LABELS.TECHNICAL_ADMIN,
           ROLE_LABELS.CONTENT_ADMIN,
@@ -350,13 +350,13 @@ export class SystemGuideService {
         route: "/admin/users",
         icon: "Users",
         description:
-          "Quản lý danh sách tài khoản quản trị, tạo mới chuyên viên theo khoa, phân công địa bàn phụ trách cho đầu mối địa phương, đặt lại mật khẩu và khóa/thu hồi tài khoản theo biên bản làm việc.",
+          "Cục quản lý tài khoản và cấu hình gửi thư. Trường chỉ tạo tài khoản Đơn vị trong địa bàn được giao.",
         allowedRoles: [
           ROLE_LABELS.TECHNICAL_ADMIN,
-          ROLE_LABELS.SYSTEM_ADMIN,
+          ROLE_LABELS.SCHOOL_VIEWER + " (tạo tài khoản Đơn vị trong địa bàn)",
         ],
         keyCapabilities: [
-          "Quản lý toàn bộ tài khoản với 6 vai trò: Cục CNTT, Quản trị viên HT, Quản trị nội dung, Thẩm tra viên, Giám sát tiến độ, Đầu mối địa phương",
+          "Cục quản lý tài khoản và phân công tỉnh cho Trường hoặc Đơn vị",
           "Tạo tài khoản mới, mã hóa mật khẩu an toàn bcrypt (salt 10 rounds)",
           "Phân công địa bàn (gán tỉnh phụ trách) cho từng đầu mối địa phương",
           "Khóa hoặc mở khóa tài khoản tức thời khi kết thúc đợt khảo sát hoặc thay đổi nhân sự",
@@ -365,7 +365,7 @@ export class SystemGuideService {
         ],
         operationalRules: [
           "Tài khoản quản trị được cấp theo danh sách trong biên bản làm việc và phải thu hồi khi kết thúc đợt hoặc thay đổi nhân sự.",
-          "Chỉ Cục Công nghệ thông tin và Quản trị viên Hệ thống mới có quyền truy cập phân hệ này.",
+          "Trường truy cập màn hình tạo tài khoản Đơn vị. Các thao tác danh sách, sửa, khóa, đặt lại mật khẩu và SMTP dành cho Cục.",
           "Tuyệt đối không được xóa hoặc khóa tài khoản Cục CNTT mặc định (cntt_admin).",
         ],
         apiEndpoints: [
@@ -516,7 +516,7 @@ export class SystemGuideService {
     const target = 100;
 
     return {
-      code: camp?.code || "DOT-1-2026",
+      code: camp?.code || "Chưa ghi nhận mã đợt",
       title:
         camp?.title ||
         "Đợt khảo sát năng lực quản lý tài chính, tài sản công cấp xã năm 2026",

@@ -9,6 +9,15 @@ export type UserRole =
   | "PROGRESS_MONITOR"    // Giám sát tiến độ
   | "LOCAL_COORDINATOR";  // Đầu mối địa phương
 
+export type EmailDeliveryStatus = "NONE" | "SENT" | "PENDING_SMTP" | "FAILED";
+
+export interface AccountAction {
+  kind: "activate" | "reset";
+  expires: Date;
+  next?: Date;
+  attempts: number;
+  digest?: string;
+}
 export interface IUser extends Document {
   username: string;
   email: string;
@@ -19,9 +28,14 @@ export interface IUser extends Document {
   assignedProvinceCodes: string[];
   isActive: boolean;
   sessionVersion: number;
+  pendingActivation?: boolean;
+  accountAction?: AccountAction;
   failedLoginAttempts: number;
   lockedUntil: Date | null;
   lastLoginAt: Date | null;
+  emailDeliveryStatus?: EmailDeliveryStatus;
+  emailSentAt?: Date | null;
+  emailLastError?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -49,9 +63,27 @@ const UserSchema = new Schema<IUser>(
     assignedProvinceCodes: { type: [String], default: [] },
     sessionVersion: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
+    pendingActivation: { type: Boolean, default: false },
+    accountAction: {
+      type: new Schema<AccountAction>({
+        kind: { type: String, enum: ["activate", "reset"], required: true },
+        expires: { type: Date, required: true },
+        next: Date,
+        attempts: Number,
+        digest: String,
+      }, { _id: false }),
+      select: false,
+    },
     failedLoginAttempts: { type: Number, default: 0 },
     lockedUntil: { type: Date, default: null },
     lastLoginAt: { type: Date, default: null },
+    emailDeliveryStatus: {
+      type: String,
+      enum: ["NONE", "SENT", "PENDING_SMTP", "FAILED"],
+      default: "NONE",
+    },
+    emailSentAt: { type: Date, default: null },
+    emailLastError: { type: String, default: null },
   },
   {
     timestamps: true,
@@ -59,6 +91,8 @@ const UserSchema = new Schema<IUser>(
 );
 
 // Indexes on username and email are created via unique: true
+UserSchema.index({ "accountAction.next": 1 }, { sparse: true });
+UserSchema.index({ "accountAction.digest": 1 }, { sparse: true });
 UserSchema.index({ role: 1 });
 
 export const User: Model<IUser> =

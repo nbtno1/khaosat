@@ -1,4 +1,5 @@
 import type { SurveyLinkStatus } from "@/models/SurveyLink";
+import type { surveyAvailability } from "@/lib/survey-window";
 
 export interface CampaignOverview {
   code: string;
@@ -6,7 +7,7 @@ export interface CampaignOverview {
   schemaVersion: string;
   startDate: string;
   endDate: string;
-  status: "OPEN" | "CLOSED";
+  status: "DRAFT" | "OPEN" | "CLOSED";
 }
 
 export interface PublishedCampaignLink {
@@ -14,4 +15,5 @@ export interface PublishedCampaignLink {
   provinceCode: string;
   provinceName: string;
   status: SurveyLinkStatus;
+  availability?: ReturnType<typeof surveyAvailability>;
 }

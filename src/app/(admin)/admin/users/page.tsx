@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useTransition } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { SmtpDialog } from "@/components/admin/SmtpDialog";
+import { useAdminSession } from "@/components/admin/AdminSession";
 import {
   Users,
   UserPlus,
@@ -11,19 +13,17 @@ import {
   Building,
   Key,
   Lock,
-  Unlock,
   Edit,
   Trash2,
   RefreshCw,
   CheckCircle2,
-  XCircle,
   AlertTriangle,
   Mail,
   MapPin,
   Clock,
   X,
-  Eye,
-  EyeOff,
+
+  Settings,
 } from "lucide-react";
 
 interface UserItem {
@@ -36,8 +36,12 @@ interface UserItem {
   assignedProvinceCodes: string[];
   isActive: boolean;
   lastLoginAt: string | null;
+  emailDeliveryStatus?: "NONE" | "SENT" | "PENDING_SMTP" | "FAILED";
+  pendingActivation?: boolean;
+  emailLastError?: string | null;
   createdAt: string;
 }
+
 
 interface UserStats {
   totalUsers: number;
@@ -50,7 +54,11 @@ interface UserStats {
 }
 
 const ROLE_INFO: Record<string, { label: string; color: string; badge: string }> = {
-  SCHOOL_VIEWER:{label:"Trường · Thẩm tra nghi trùng",color:"bg-blue-50 text-blue-800 border-blue-200",badge:"bg-blue-700 text-white"},
+  SCHOOL_VIEWER: {
+    label: "Trường Đào tạo và Bồi dưỡng nghiệp vụ kiểm toán",
+    color: "bg-blue-50 text-blue-800 border-blue-200",
+    badge: "bg-blue-700 text-white",
+  },
   TECHNICAL_ADMIN: {
     label: "Cục Công nghệ thông tin",
     color: "bg-purple-50 text-purple-700 border-purple-200",
@@ -83,11 +91,24 @@ const ROLE_INFO: Record<string, { label: string; color: string; badge: string }>
   },
 };
 
-
-
 export default function UsersAdminPage() {
- const [PROVINCE_OPTIONS,setProvinceOptions]=useState<Array<{code:string;name:string}>>([]);
- useEffect(()=>{const c=new AbortController();fetch("/api/admin/catalog",{signal:c.signal}).then(r=>r.json()).then(j=>{if(j.success)setProvinceOptions(j.data);}).catch(()=>{});return()=>c.abort();},[]);
+  const currentUser = useAdminSession();
+  const isSchool = currentUser.role === "SCHOOL_VIEWER";
+  const schoolHasScope = currentUser.assignedProvinceCodes.length > 0;
+
+  const [PROVINCE_OPTIONS, setProvinceOptions] = useState<Array<{ code: string; name: string }>>([]);
+  useEffect(() => {
+    const c = new AbortController();
+    fetch("/api/admin/catalog", { signal: c.signal })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success) setProvinceOptions(isSchool
+          ? j.data.filter((province: { code: string }) => currentUser.assignedProvinceCodes.includes(province.code))
+          : j.data);
+      })
+      .catch(() => { });
+    return () => c.abort();
+  }, [isSchool, currentUser.assignedProvinceCodes]);
 
   const [users, setUsers] = useState<UserItem[]>([]);
   const [stats, setStats] = useState<UserStats>({
@@ -103,31 +124,42 @@ export default function UsersAdminPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRole, setSelectedRole] = useState("ALL");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
-  const [, startTransition] = useTransition();
 
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserItem | null>(null);
   const [resettingUser, setResettingUser] = useState<UserItem | null>(null);
   const [deletingUser, setDeletingUser] = useState<UserItem | null>(null);
+  const [isSmtpModalOpen, setIsSmtpModalOpen] = useState(false);
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
 
   // Form states
   const [formData, setFormData] = useState({
     username: "",
     email: "",
-    password: "",
     fullName: "",
     organization: "",
     role: "LOCAL_COORDINATOR",
     assignedProvinceCodes: [] as string[],
     isActive: true,
   });
-  const [showPassword, setShowPassword] = useState(false);
-  const [newPassword, setNewPassword] = useState("");
   const [formError, setFormError] = useState("");
   const [actionSuccess, setActionSuccess] = useState("");
 
-  const fetchUsers = async () => {
+  const fetchSmtpConfig = async () => {
+    try {
+      const res = await fetch("/api/admin/users/smtp-settings");
+      const json = await res.json();
+      if (json.success && json.data) {
+        setSmtpConfigured(Boolean(json.data.configured));
+      }
+    } catch {
+      // Ignored
+    }
+  };
+
+  const fetchUsers = useCallback(async () => {
+    if (isSchool) return;
     try {
       setLoading(true);
       const params = new URLSearchParams();
@@ -147,11 +179,15 @@ export default function UsersAdminPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [isSchool, searchQuery, selectedRole, selectedStatus]);
 
   useEffect(() => {
-    fetchUsers();
-  }, [selectedRole, selectedStatus]);
+    if (!isSchool) void fetchSmtpConfig();
+  }, [isSchool]);
+  useEffect(() => {
+    const timer = setTimeout(() => void fetchUsers(), 200);
+    return () => clearTimeout(timer);
+  }, [fetchUsers]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,11 +197,19 @@ export default function UsersAdminPage() {
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError("");
+    const effectiveRole = isSchool ? "LOCAL_COORDINATOR" : formData.role;
+    if (effectiveRole === "LOCAL_COORDINATOR" && formData.assignedProvinceCodes.length === 0) {
+      setFormError("Vui lòng chọn ít nhất 1 tỉnh/thành phố phụ trách cho tài khoản Đầu mối Địa phương.");
+      return;
+    }
     try {
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          role: effectiveRole,
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -173,11 +217,11 @@ export default function UsersAdminPage() {
         return;
       }
       setIsAddModalOpen(false);
-      setActionSuccess(`Tạo tài khoản "${formData.username}" thành công.`);
+      setActionSuccess(data.message || `Tạo tài khoản "${formData.username}" thành công.`);
       fetchUsers();
       setTimeout(() => setActionSuccess(""), 4000);
-    } catch (err: any) {
-      setFormError(err.message || "Lỗi kết nối máy chủ.");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Lỗi kết nối máy chủ.");
     }
   };
 
@@ -185,6 +229,11 @@ export default function UsersAdminPage() {
     e.preventDefault();
     if (!editingUser) return;
     setFormError("");
+    const effectiveRole = isSchool ? "LOCAL_COORDINATOR" : formData.role;
+    if (effectiveRole === "LOCAL_COORDINATOR" && formData.assignedProvinceCodes.length === 0) {
+      setFormError("Tài khoản Đầu mối Địa phương phải được gán ít nhất 1 tỉnh/thành phố.");
+      return;
+    }
     try {
       const res = await fetch(`/api/admin/users/${editingUser._id}`, {
         method: "PUT",
@@ -193,7 +242,7 @@ export default function UsersAdminPage() {
           fullName: formData.fullName,
           organization: formData.organization,
           email: formData.email,
-          role: formData.role,
+          role: effectiveRole,
           assignedProvinceCodes: formData.assignedProvinceCodes,
           isActive: formData.isActive,
         }),
@@ -207,8 +256,8 @@ export default function UsersAdminPage() {
       setActionSuccess(`Cập nhật tài khoản "${editingUser.username}" thành công.`);
       fetchUsers();
       setTimeout(() => setActionSuccess(""), 4000);
-    } catch (err: any) {
-      setFormError(err.message || "Lỗi kết nối máy chủ.");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Lỗi kết nối máy chủ.");
     }
   };
 
@@ -236,7 +285,7 @@ export default function UsersAdminPage() {
       const res = await fetch(`/api/admin/users/${resettingUser._id}/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newPassword }),
+        body: JSON.stringify({}),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -244,11 +293,11 @@ export default function UsersAdminPage() {
         return;
       }
       setResettingUser(null);
-      setNewPassword("");
-      setActionSuccess(`Đã đặt lại mật khẩu cho "${resettingUser.username}".`);
+      setActionSuccess(data.message);
+      fetchUsers();
       setTimeout(() => setActionSuccess(""), 4000);
-    } catch (err: any) {
-      setFormError(err.message || "Lỗi kết nối máy chủ.");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Lỗi kết nối máy chủ.");
     }
   };
 
@@ -277,10 +326,9 @@ export default function UsersAdminPage() {
     setFormData({
       username: user.username,
       email: user.email,
-      password: "",
       fullName: user.fullName,
       organization: user.organization,
-      role: user.role,
+      role: isSchool ? "LOCAL_COORDINATOR" : user.role,
       assignedProvinceCodes: user.assignedProvinceCodes || [],
       isActive: user.isActive,
     });
@@ -291,7 +339,6 @@ export default function UsersAdminPage() {
     setFormData({
       username: "",
       email: "",
-      password: "",
       fullName: "",
       organization: "",
       role: "LOCAL_COORDINATOR",
@@ -321,28 +368,42 @@ export default function UsersAdminPage() {
           <div>
             <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
               <Users className="w-6 h-6 text-blue-600" />
-              Quản trị Tài khoản & Phân quyền Người dùng
+              {isSchool ? "Tạo tài khoản Đơn vị" : "Quản trị Tài khoản & Phân quyền Người dùng"}
             </h1>
-            <p className="text-[15px] text-slate-500 mt-1">
-              Quản lý danh sách tài khoản quản trị, phân công địa bàn và kiểm soát truy cập (RBAC)
-            </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+            {!isSchool && <><button
+              type="button"
+              onClick={() => {
+                setFormError("");
+                setIsSmtpModalOpen(true);
+              }}
+              className="inline-flex items-center gap-2 px-3 py-2 text-[14.5px] font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${smtpConfigured ? "bg-emerald-500" : "bg-amber-500"
+                  }`}
+              />
+              <Settings className="w-4 h-4 text-slate-500" />
+              <span>{smtpConfigured ? "Email đã cấu hình" : "Cấu hình email"}</span>
+            </button>
+
             <button
               onClick={() => fetchUsers()}
               className="inline-flex items-center gap-2 px-3 py-2 text-[15px] font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-blue-600" : ""}`} />
               Làm mới
-            </button>
+            </button></>}
 
             <button
               onClick={openAddModal}
+              disabled={isSchool && !schoolHasScope}
               className="inline-flex items-center gap-2 px-4 py-2 text-[15px] font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
-              Thêm tài khoản
+              {isSchool ? "Thêm tài khoản Đơn vị" : "Thêm tài khoản"}
             </button>
           </div>
         </div>
@@ -355,6 +416,10 @@ export default function UsersAdminPage() {
           </div>
         )}
 
+        {isSchool && <p className="mt-3 text-sm text-slate-700">{schoolHasScope
+          ? "Địa bàn được giao: " + (PROVINCE_OPTIONS.map(province => province.name).join(", ") || currentUser.assignedProvinceCodes.join(", "))
+          : "Tài khoản Trường chưa được giao địa bàn. Liên hệ Cục CNTT để được phân công."}</p>}
+        {!isSchool && <>
         {/* 2. STATS CARDS */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
           <div className="bg-slate-50/80 border border-slate-200/80 rounded-lg p-3">
@@ -408,9 +473,9 @@ export default function UsersAdminPage() {
               className="text-[15px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
             >
               <option value="ALL">Tất cả vai trò</option>
-              <option value="SCHOOL_VIEWER">Trường · Thẩm tra nghi trùng</option>
-<option value="TECHNICAL_ADMIN">Cục CNTT</option>
               <option value="LOCAL_COORDINATOR">Đầu mối Địa phương</option>
+              <option value="SCHOOL_VIEWER">Trường Đào tạo và Bồi dưỡng nghiệp vụ kiểm toán</option>
+              <option value="TECHNICAL_ADMIN">Cục CNTT</option>
             </select>
 
             <select
@@ -424,20 +489,21 @@ export default function UsersAdminPage() {
             </select>
           </div>
         </div>
+        </>}
       </div>
 
-      {/* 4. MAIN DATA TABLE (SCROLLS INTERNALLY) */}
+      {!isSchool && <>{/* 4. MAIN DATA TABLE (SCROLLS INTERNALLY) */}
       <div className="flex-1 min-h-0 overflow-y-auto p-5">
         <div className="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-x-auto">
-          <table className="w-full text-left border-collapse text-[14.5px]">
+          <table className="w-full text-left border-collapse text-[14px]">
             <thead className="bg-slate-50/90 border-b border-slate-200 sticky top-0 z-10">
               <tr>
-                <th className="py-3 px-3 font-semibold text-slate-600">Tài khoản & Người dùng</th>
-                <th className="py-3 px-3 font-semibold text-slate-600 whitespace-nowrap">Vai trò RBAC</th>
-                <th className="py-3 px-3 font-semibold text-slate-600 min-w-[175px]">Cơ quan / Đơn vị</th>
-                <th className="py-3 px-3 font-semibold text-slate-600 whitespace-nowrap">Địa bàn</th>
-                <th className="py-3 px-3 font-semibold text-slate-600 text-center whitespace-nowrap">Trạng thái</th>
-                <th className="py-3 px-3 font-semibold text-slate-600 whitespace-nowrap">Đăng nhập cuối</th>
+                <th className="py-3 px-3 font-semibold text-slate-600">Tài khoản &amp; Người dùng</th>
+                <th className="py-3 px-2.5 font-semibold text-slate-600 whitespace-nowrap">Vai trò RBAC</th>
+                <th className="py-3 px-2.5 font-semibold text-slate-600">Cơ quan / Đơn vị</th>
+                <th className="py-3 px-2.5 font-semibold text-slate-600 whitespace-nowrap">Địa bàn</th>
+                <th className="py-3 px-2.5 font-semibold text-slate-600 text-center whitespace-nowrap">Trạng thái</th>
+                <th className="py-3 px-2.5 font-semibold text-slate-600 whitespace-nowrap hidden 2xl:table-cell">Đăng nhập cuối</th>
                 <th className="py-3 px-3 font-semibold text-slate-600 text-right whitespace-nowrap">Tác vụ</th>
               </tr>
             </thead>
@@ -462,87 +528,141 @@ export default function UsersAdminPage() {
                     color: "bg-slate-100 text-slate-700 border-slate-200",
                     badge: "bg-slate-600 text-white",
                   };
+                  const isSelf = u._id === currentUser.id;
+                  const canEditRow = isSchool
+                    ? u.role === "LOCAL_COORDINATOR" && !isSelf
+                    : true;
+                  const canLockRow = isSchool
+                    ? u.role === "LOCAL_COORDINATOR" && !isSelf
+                    : u.username !== "cntt_admin" && !isSelf;
+                  const canDeleteRow = isSchool
+                    ? u.role === "LOCAL_COORDINATOR" && !isSelf
+                    : u.username !== "cntt_admin" && u.username !== "admin" && !isSelf;
+
+                  const initials = (() => {
+                    const parts = String(u.fullName || "")
+                      .replace(/·/g, " ")
+                      .trim()
+                      .split(/\s+/)
+                      .filter(Boolean);
+                    if (parts.length >= 2) {
+                      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+                    }
+                    if (parts.length === 1 && parts[0].length >= 2) {
+                      return parts[0].slice(0, 2).toUpperCase();
+                    }
+                    return u.username.substring(0, 2).toUpperCase();
+                  })();
 
                   return (
-                    <tr key={u._id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4">
+                    <tr key={u._id} className="hover:bg-slate-50/70 transition-colors align-middle">
+                      <td className="py-3 px-3 min-w-[260px]">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-600 shrink-0">
-                            {u.username.substring(0, 2).toUpperCase()}
+                          <div className="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-[13px] text-slate-700 shrink-0">
+                            {initials}
                           </div>
-                          <div>
-                            <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                              {u.fullName}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-slate-900 flex items-center gap-1.5 flex-wrap leading-snug">
+                              <span>{u.fullName}</span>
                               {u.username === "cntt_admin" && (
                                 <span title="Cục CNTT KTNN">
                                   <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
                                 </span>
                               )}
+                              {isSelf && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                                  Tài khoản của bạn
+                                </span>
+                              )}
+                              {u.pendingActivation && <span className="text-xs text-amber-900">Chờ kích hoạt</span>}
+                              {u.emailDeliveryStatus === "SENT" && (
+                                <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                  Đã gửi mail
+                                </span>
+                              )}
+                              {u.emailDeliveryStatus === "PENDING_SMTP" && (
+                                <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                                  {u.emailLastError || "Đang chờ gửi"}
+                                </span>
+                              )}
+                              {u.emailDeliveryStatus === "FAILED" && (
+                                <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
+                                  {u.emailLastError || "Lỗi gửi thư"}
+                                </span>
+                              )}
                             </div>
-                            <div className="text-[14px] text-slate-500 font-mono flex items-center gap-2 mt-0.5">
-                              <span>@{u.username}</span>
+                            <div className="text-[12.5px] text-slate-500 font-mono flex items-center gap-1.5 mt-0.5">
+                              <span className="shrink-0">@{u.username}</span>
                               <span>•</span>
-                              <span className="flex items-center gap-1">
-                                <Mail className="w-3 h-3 text-slate-400" />
-                                {u.email}
+                              <span className="flex items-center gap-1 truncate max-w-[220px]" title={u.email}>
+                                <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                                <span className="truncate">{u.email}</span>
                               </span>
                             </div>
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <td className="py-3 px-2.5">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[13.5px] font-semibold border whitespace-nowrap ${roleMeta.color}`}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12.5px] font-semibold border leading-snug max-w-[220px] ${roleMeta.color}`}
                         >
                           <Shield className="w-3.5 h-3.5 shrink-0" />
-                          {roleMeta.label}
+                          <span>{roleMeta.label}</span>
                         </span>
                       </td>
 
-                      <td className="py-3 px-3 text-slate-700 min-w-[175px]">
+                      <td className="py-3 px-2.5 text-slate-700 min-w-[200px] max-w-[280px]">
                         <div className="flex items-start gap-1.5">
-                          <Building className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-1" />
-                          <span className="leading-snug">{u.organization}</span>
+                          <Building className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                          <span className="leading-snug text-[13.5px]">{u.organization}</span>
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <td className="py-3 px-2.5 whitespace-nowrap">
                         {u.assignedProvinceCodes && u.assignedProvinceCodes.length > 0 ? (
-                          <div className="flex flex-wrap gap-1 max-w-[200px]">
-                            {u.assignedProvinceCodes.slice(0, 3).map((code) => {
+                          <div className="flex flex-wrap gap-1 max-w-[170px]">
+                            {u.assignedProvinceCodes.slice(0, 2).map((code) => {
                               const p = PROVINCE_OPTIONS.find((opt) => opt.code === code);
                               return (
                                 <span
                                   key={code}
-                                  className="inline-flex items-center px-1.5 py-0.5 rounded text-[13.5px] bg-slate-100 text-slate-700 border border-slate-200"
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded text-[13px] bg-slate-100 text-slate-700 border border-slate-200"
                                 >
                                   {p ? p.name : code}
                                 </span>
                               );
                             })}
-                            {u.assignedProvinceCodes.length > 3 && (
-                              <span className="text-[13.5px] text-slate-500">
-                                +{u.assignedProvinceCodes.length - 3} tỉnh
+                            {u.assignedProvinceCodes.length > 2 && (
+                              <span className="text-[13px] text-slate-500">
+                                +{u.assignedProvinceCodes.length - 2} tỉnh
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-slate-400 text-[14px] italic">Toàn quốc</span>
+                          <span className="text-slate-400 text-[13.5px] italic">Toàn quốc</span>
                         )}
                       </td>
 
-                      <td className="py-3 px-4 text-center">
+                      <td className="py-3 px-2.5 text-center whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => handleToggleStatus(u)}
-                          disabled={u.username === "cntt_admin"}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[14px] font-medium transition-colors cursor-pointer ${
-                            u.isActive
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
-                              : "bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
-                          } ${u.username === "cntt_admin" ? "opacity-60 cursor-not-allowed" : ""}`}
-                          title={u.isActive ? "Bấm để khóa tài khoản" : "Bấm để mở khóa tài khoản"}
+                          onClick={() => canLockRow && handleToggleStatus(u)}
+                          disabled={!canLockRow}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[13px] font-medium transition-colors ${u.isActive
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            : "bg-rose-50 text-rose-700 border border-rose-200"
+                            } ${canLockRow
+                              ? "cursor-pointer hover:opacity-90"
+                              : "opacity-70 cursor-not-allowed"
+                            }`}
+                          title={
+                            !canLockRow
+                              ? "Không được phép khóa/mở khóa tài khoản này"
+                              : u.isActive
+                                ? "Bấm để khóa tài khoản"
+                                : "Bấm để mở khóa tài khoản"
+                          }
                         >
                           {u.isActive ? (
                             <>
@@ -558,7 +678,7 @@ export default function UsersAdminPage() {
                         </button>
                       </td>
 
-                      <td className="py-3 px-4 text-slate-500 text-[14px]">
+                      <td className="py-3 px-2.5 text-slate-500 text-[13px] whitespace-nowrap hidden 2xl:table-cell">
                         {u.lastLoginAt ? (
                           <div className="flex items-center gap-1 text-slate-600">
                             <Clock className="w-3 h-3 text-slate-400 shrink-0" />
@@ -569,38 +689,44 @@ export default function UsersAdminPage() {
                         )}
                       </td>
 
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            onClick={() => openEditModal(u)}
-                            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors cursor-pointer"
-                            title="Chỉnh sửa thông tin"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              setResettingUser(u);
-                              setNewPassword("");
-                              setFormError("");
-                            }}
-                            className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded transition-colors cursor-pointer"
-                            title="Đặt lại mật khẩu"
-                          >
-                            <Key className="w-3.5 h-3.5" />
-                          </button>
-
-                          {u.username !== "cntt_admin" && u.username !== "admin" && (
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        {!canEditRow ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[13px] font-medium bg-slate-100 text-slate-500 border border-slate-200">
+                            <Lock className="w-3 h-3 text-slate-400" />
+                            {isSelf ? "Không tự sửa" : "Chỉ xem"}
+                          </span>
+                        ) : (
+                          <div className="flex items-center justify-end gap-1">
                             <button
-                              onClick={() => setDeletingUser(u)}
-                              className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer"
-                              title="Xóa tài khoản"
+                              onClick={() => openEditModal(u)}
+                              className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors cursor-pointer"
+                              title="Chỉnh sửa thông tin"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Edit className="w-3.5 h-3.5" />
                             </button>
-                          )}
-                        </div>
+
+                            <button
+                              onClick={() => {
+                                setResettingUser(u);
+                                setFormError("");
+                              }}
+                              className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded transition-colors cursor-pointer"
+                              title={u.pendingActivation ? "Gửi lại thư kích hoạt" : "Gửi liên kết đặt lại mật khẩu"}
+                            >
+                              <Key className="w-3.5 h-3.5" />
+                            </button>
+
+                            {canDeleteRow && (
+                              <button
+                                onClick={() => setDeletingUser(u)}
+                                className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer"
+                                title="Xóa tài khoản"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -611,6 +737,7 @@ export default function UsersAdminPage() {
         </div>
       </div>
 
+      </>}
       {/* MODAL 1: THÊM TÀI KHOẢN MỚI */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
@@ -618,7 +745,7 @@ export default function UsersAdminPage() {
             <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <h3 className="font-semibold text-slate-800 text-[16px] flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-blue-600" />
-                Thêm Tài khoản Người dùng Mới
+                {isSchool ? "Thêm Tài khoản Đơn vị Địa phương Mới" : "Thêm Tài khoản Người dùng Mới"}
               </h3>
               <button
                 onClick={() => setIsAddModalOpen(false)}
@@ -651,28 +778,7 @@ export default function UsersAdminPage() {
                   />
                 </div>
 
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    Mật khẩu khởi tạo <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      placeholder="Ít nhất 6 ký tự"
-                      value={formData.password}
-                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      className="w-full px-3 py-1.5 pr-8 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    >
-                      {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
+                <p className="self-center text-sm text-slate-600">Người nhận tự đặt mật khẩu qua liên kết kích hoạt.</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -725,21 +831,28 @@ export default function UsersAdminPage() {
                     Vai trò phân quyền <span className="text-rose-500">*</span>
                   </label>
                   <select
-                    value={formData.role}
+                    value={isSchool ? "LOCAL_COORDINATOR" : formData.role}
+                    disabled={isSchool}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                    className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed"
                   >
                     <option value="LOCAL_COORDINATOR">Đầu mối Địa phương</option>
-                    <option value="SCHOOL_VIEWER">Trường · Thẩm tra nghi trùng</option>
-<option value="TECHNICAL_ADMIN">Cục Công nghệ thông tin</option>
+                    {!isSchool && (
+                      <>
+                        <option value="SCHOOL_VIEWER">Trường Đào tạo và Bồi dưỡng nghiệp vụ kiểm toán</option>
+                        <option value="TECHNICAL_ADMIN">Cục Công nghệ thông tin</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>
 
-              {/* Tỉnh phụ trách (chỉ hiện khi là LOCAL_COORDINATOR hoặc muốn gán tỉnh) */}
               <div>
                 <label className="block font-medium text-slate-700 mb-1">
-                  Địa bàn phụ trách ({formData.assignedProvinceCodes.length} tỉnh được chọn)
+                  Địa bàn phụ trách ({formData.assignedProvinceCodes.length} tỉnh được chọn){" "}
+                  {(isSchool || formData.role === "LOCAL_COORDINATOR" || formData.role === "SCHOOL_VIEWER") && (
+                    <span className="text-rose-500">*</span>
+                  )}
                 </label>
                 <div className="max-h-28 overflow-y-auto p-2 bg-slate-50 border border-slate-200 rounded-lg grid grid-cols-2 gap-1 text-[14px]">
                   {PROVINCE_OPTIONS.map((p) => {
@@ -763,6 +876,8 @@ export default function UsersAdminPage() {
                   })}
                 </div>
               </div>
+
+              <p className="rounded-lg bg-blue-50 p-3 text-sm">Thư kích hoạt được gửi tự động khi tài khoản mở. Liên kết dùng một lần, hiệu lực 24 giờ. Nếu chưa nhận thư, liên hệ Cục để gửi lại.</p>
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-200">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -860,21 +975,28 @@ export default function UsersAdminPage() {
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">Vai trò phân quyền</label>
                   <select
-                    value={formData.role}
-                    disabled={editingUser.username === "cntt_admin"}
+                    value={isSchool ? "LOCAL_COORDINATOR" : formData.role}
+                    disabled={isSchool || editingUser.username === "cntt_admin" || editingUser._id === currentUser.id}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer disabled:bg-slate-100"
+                    className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed"
                   >
                     <option value="LOCAL_COORDINATOR">Đầu mối Địa phương</option>
-                    <option value="SCHOOL_VIEWER">Trường · Thẩm tra nghi trùng</option>
-<option value="TECHNICAL_ADMIN">Cục Công nghệ thông tin</option>
+                    {!isSchool && (
+                      <>
+                        <option value="SCHOOL_VIEWER">Trường Đào tạo và Bồi dưỡng nghiệp vụ kiểm toán</option>
+                        <option value="TECHNICAL_ADMIN">Cục Công nghệ thông tin</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block font-medium text-slate-700 mb-1">
-                  Địa bàn phụ trách ({formData.assignedProvinceCodes.length} tỉnh được chọn)
+                  Địa bàn phụ trách ({formData.assignedProvinceCodes.length} tỉnh được chọn){" "}
+                  {(isSchool || formData.role === "LOCAL_COORDINATOR" || formData.role === "SCHOOL_VIEWER") && (
+                    <span className="text-rose-500">*</span>
+                  )}
                 </label>
                 <div className="max-h-28 overflow-y-auto p-2 bg-slate-50 border border-slate-200 rounded-lg grid grid-cols-2 gap-1 text-[14px]">
                   {PROVINCE_OPTIONS.map((p) => {
@@ -899,12 +1021,13 @@ export default function UsersAdminPage() {
                 </div>
               </div>
 
+
               <div className="flex items-center justify-between pt-2 border-t border-slate-200">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={formData.isActive}
-                    disabled={editingUser.username === "cntt_admin"}
+                    disabled={editingUser.username === "cntt_admin" || editingUser._id === currentUser.id}
                     onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
                     className="rounded text-blue-600 focus:ring-blue-500"
                   />
@@ -939,7 +1062,7 @@ export default function UsersAdminPage() {
             <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <h3 className="font-semibold text-slate-800 text-[16px] flex items-center gap-2">
                 <Key className="w-4 h-4 text-amber-600" />
-                Đặt lại Mật khẩu
+                {resettingUser.pendingActivation ? "Gửi lại thư kích hoạt" : "Gửi liên kết đặt lại mật khẩu"}
               </h3>
               <button
                 onClick={() => setResettingUser(null)}
@@ -951,7 +1074,9 @@ export default function UsersAdminPage() {
 
             <form onSubmit={handleResetPassword} className="p-5 space-y-3.5 text-[15px]">
               <p className="text-slate-600">
-                Đặt lại mật khẩu cho tài khoản <strong className="text-slate-900">@{resettingUser.username}</strong> ({resettingUser.fullName}):
+                Tài khoản{" "}
+                <strong className="text-slate-900">@{resettingUser.username}</strong> (
+                {resettingUser.fullName}):
               </p>
 
               {formError && (
@@ -960,17 +1085,7 @@ export default function UsersAdminPage() {
                 </div>
               )}
 
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Mật khẩu mới (ít nhất 6 ký tự)</label>
-                <input
-                  type="password"
-                  required
-                  placeholder="Nhập mật khẩu mới..."
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                />
-              </div>
+              <p className="rounded-lg bg-amber-50 p-3">Liên kết mới gửi tới <strong>{resettingUser.email}</strong> có hiệu lực {resettingUser.pendingActivation ? "24 giờ" : "15 phút"}. Liên kết cũ sẽ bị thu hồi.</p>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
                 <button
@@ -984,13 +1099,18 @@ export default function UsersAdminPage() {
                   type="submit"
                   className="px-4 py-1.5 font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-2xs cursor-pointer"
                 >
-                  Cập nhật mật khẩu
+                  Gửi liên kết
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {!isSchool && isSmtpModalOpen && <SmtpDialog onClose={() => {
+        setIsSmtpModalOpen(false);
+        void fetchSmtpConfig();
+      }} />}
 
       {/* MODAL 4: XÁC NHẬN XÓA TÀI KHOẢN */}
       {deletingUser && (
@@ -1002,7 +1122,9 @@ export default function UsersAdminPage() {
               </div>
               <h3 className="font-bold text-slate-800 text-[16px]">Xác nhận xóa tài khoản</h3>
               <p className="text-[15px] text-slate-600">
-                Bạn có chắc chắn muốn xóa tài khoản <strong className="text-slate-900">@{deletingUser.username}</strong> ({deletingUser.fullName})? Hành động này không thể hoàn tác.
+                Bạn có chắc chắn muốn xóa tài khoản{" "}
+                <strong className="text-slate-900">@{deletingUser.username}</strong> (
+                {deletingUser.fullName})? Hành động này không thể hoàn tác.
               </p>
               <div className="flex items-center justify-center gap-2 pt-2">
                 <button

@@ -110,3 +110,21 @@ Các điểm dưới đây được ghi nhận từ mã nguồn, không thay đ�
 - B5 dùng chung thiếu nhãn phân loại theo AC-23. B6 dùng chung có lưu ý chọn tối đa hai hình thức; chỉ tiêu bối cảnh dữ liệu tại FR-021 chưa được hiển thị đầy đủ trong cả hai giao diện. Cần xác nhận nguồn của mẫu số tỷ lệ phản hồi trước khi hiển thị, phân biệt với chỉ tiêu thu thập.
 - Chuyển từ cách xem dùng chung đã bật bảo vệ sang bảng nội bộ mặc định tắt bảo vệ. Nút ẩn ở bảng nội bộ chỉ định dạng một số giá trị đếm tại trình duyệt. Cần thống nhất chế độ bảo vệ phía máy chủ khi thiết kế lại và kiểm tra đồng nhất với xuất báo cáo trước khi công bố.
 - Phương án cần duyệt gồm một màn hình sáu tab với phần chi tiết trong từng bảng, ưu tiên khối kiểm tra mẫu B1 và bốn trạng thái của B2. Dùng bộ lọc địa bàn chung và xác định đợt khảo sát, chỉ hiện bộ chọn đợt khi có nhiều đợt. Tác động dự kiến ở UI và hợp đồng dữ liệu công bố, cần kiểm thử phân quyền, nhóm nhỏ, đối chiếu số liệu, chuyển tab và xuất báo cáo. Rà soát này chưa đổi schema, API hoặc mã nguồn.
+
+## Rà soát trước triển khai worktree demo — 12/12/2026
+
+L02, L03, L04 và quy tắc hiển thị FR-009 đã được chốt tại [Spec 25](25-DEMO-APPROVED-RELEASE-RULES.md). Các gạch đầu dòng sau ghi nhận hiện trạng tại thời điểm rà soát. Dấu nhận diện cấu hình được lưu theo từng phiếu mới. Việc đối chiếu và chuẩn hóa các kỳ thu theo nhiều phiên bản vẫn cần kiểm tra với dữ liệu thực tế khi đưa lên máy chủ.
+
+- Spec 18 và quy tắc dự án giới hạn quản trị tài khoản cho Cục. Worktree hiện cho Trường quản lý tài khoản Đơn vị và truy cập cấu hình SMTP dùng chung. Cần chốt các tác vụ được giao, địa bàn của Trường, ai quản lý SMTP và chính sách chuyển đổi tài khoản cũ. Tác động đến API tài khoản, schema cấp quyền, menu và kiểm thử phạm vi theo tỉnh.
+- Spec 18/22 đặt điều kiện đọc và bảo vệ dữ liệu. Worktree hiện cấp thêm quyền Excel, tự công bố khi lưu đề xuất và cho Đơn vị đọc hoặc tải Word theo tỉnh mà chưa kiểm tra trạng thái. Cần chốt vòng đời công bố, nội dung được gửi cho từng vai trò và phạm vi các tệp có thể xuất. Tác động đến trạng thái dữ liệu cũ, DTO đề xuất, API Excel/Word, nút công bố và các kiểm thử tương đương giữa màn hình với tệp.
+- Quy tắc dùng phiên bản câu hỏi theo đợt chưa đi xuyên suốt phần kiểm tra payload và B1–B6. Cần xác định cấu hình nào bất biến khi đã thu phiếu và chính sách cho dữ liệu đã nhận theo nhiều phiên bản. Tác động đến DB, API nhận phiếu, các bảng báo cáo, ma trận benchmark và kiểm thử dữ liệu lịch sử.
+- FR-009 yêu cầu hiện đủ 16 nhóm và ưu tiên nhóm gợi ý. Worktree lọc nhóm ngoài gợi ý và ghi chúng là không được giao. Cần chốt cách khai báo công việc kiêm nhiệm trước khi thu thật. Tác động đến bước 2–3, điều kiện kết thúc sớm, dữ liệu lưu và mẫu số B2–B6.
+
+## Nghiệm thu ba vai trò — 12–13/12/2026
+
+- **L06:** B1 công bố Bắc Ninh có 84 phiếu hợp lệ. Đề xuất Trường sinh trong cùng kỳ ghi 0 phiếu hợp lệ. Cần chốt cách lưu và hiển thị số liệu được công bố, trạng thái ẩn và trạng thái chưa có dữ liệu. Ảnh hưởng đến service sinh đề xuất, dữ liệu căn cứ của đề xuất, bản xem trước và Word.
+- **L08:** Liên kết đặt giờ mở tương lai bị chặn ở trang khảo sát nhưng thẻ quản trị vẫn báo “Đang mở”. Ảnh QR mẫu gắn `localhost:3001` trong khi phiên nghiệm thu chạy cổng 3322. Cần chốt hiển thị hiệu lực từ lịch đợt và lịch link, giờ Việt Nam và nguồn URL sinh QR. Ảnh hưởng đến DTO tiến độ, màn quản lý đợt và dữ liệu QR cũ.
+- **UI-07:** Word giữ tiêu đề mẫu và bỏ tên đề xuất đã biên tập trên màn hình. Cần xác nhận tên đề xuất cần xuất hiện ở đâu trong mẫu hành chính.
+- L05 và L07 giữ mở. Ca thẩm tra đã đạt cho Trường chốt và Cục sửa. Mất DB, xử lý lượt gửi đồng thời và chuyển phiên bản chưa được nghiệm thu trong lượt này.
+
+Bằng chứng và danh sách UI theo màn tại [Báo cáo nghiệm thu demo](../../../nghiem-thu-demo-20261212/BAO-CAO-NGHIEM-THU-DEMO.html).

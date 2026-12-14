@@ -140,21 +140,17 @@ describe("PHÂN HỆ QUẢN TRỊ NGƯỜI DÙNG & PHÂN QUYỀN RBAC (UC-14 & B
     console.log("  ✓ PASS TC-USER-04: Khóa và Mở khóa tài khoản người dùng hoạt động chuẩn xác");
   });
 
-  it("TC-USER-05: Đặt lại mật khẩu tài khoản thành công", async () => {
+  it("TC-USER-05: Từ chối đặt mật khẩu khi chưa có liên kết", async () => {
     assert.ok(createdUserId, "Phải có ID tài khoản");
 
-    const resetInput = { newPassword: "NewSecretPassword@456" };
-    const validParse = ResetPasswordSchema.safeParse(resetInput);
-    assert.ok(validParse.success, "Mật khẩu mới phải hợp lệ");
-
-    await UserAdminService.resetPassword(createdUserId, resetInput.newPassword);
-
+    assert.equal(ResetPasswordSchema.safeParse({ newPassword: "NewSecretPassword@456" }).success, false);
     const updatedUser = await User.findById(createdUserId);
     assert.ok(updatedUser, "Tài khoản phải tồn tại");
+    assert.strictEqual(updatedUser.pendingActivation, true);
     assert.strictEqual(updatedUser.failedLoginAttempts, 0);
     assert.strictEqual(updatedUser.lockedUntil, null);
 
-    console.log("  ✓ PASS TC-USER-05: Đặt lại mật khẩu mới cho tài khoản thành công");
+    console.log("  ✓ PASS TC-USER-05: Không đặt mật khẩu trực tiếp");
   });
 
   it("TC-USER-06: Cơ chế Bảo vệ Tài khoản Hệ thống (Chặn xóa admin/cntt_admin & Chặn tự xóa chính mình)", async () => {

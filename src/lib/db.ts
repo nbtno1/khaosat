@@ -20,7 +20,9 @@ if (!global.mongooseCache) {
 }
 
 export async function connectToDatabase(): Promise<typeof mongoose> {
-  const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/khaosat_db";
+  const configuredUri = process.env.MONGODB_URI;
+  if (!configuredUri && process.env.NODE_ENV === "production") throw new Error("Thiếu cấu hình kết nối MongoDB.");
+  const MONGODB_URI = configuredUri || "mongodb://localhost:27017/khaosat_db";
 
   if (cached.conn) {
     return cached.conn;
@@ -28,9 +30,12 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
 
   if (!cached.promise) {
     const opts: mongoose.ConnectOptions = {
-      bufferCommands: false,
-      maxPoolSize: 10,
-      serverSelectionTimeoutMS: 2000,
+      // Model.init() can run before the first request opens the connection.
+      bufferCommands: true,
+      maxPoolSize: Math.min(100, Math.max(1, Math.floor(Number(process.env.MONGO_POOL_SIZE) || 24))),
+      maxConnecting: 4,
+      waitQueueTimeoutMS: 15000,
+      serverSelectionTimeoutMS: process.env.KHAOSAT_REPORT_CHILD === "1" ? 10000 : 2000,
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {

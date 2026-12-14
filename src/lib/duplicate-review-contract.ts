@@ -25,6 +25,9 @@ export interface SchoolDuplicateCase {
     revision: number;
     history: ReviewHistoryEntry[];
     sameFormatsAsFirst: boolean | null;
+    timeGapLabel?: string;
+    experienceLabel?: string;
+    part3ComparisonLabel?: string;
   }>;
 }
 

@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           error: "Dữ liệu tỉnh/thành không hợp lệ",
-          details: validated.error.errors.map((e) => `${e.path.join(".")}: ${e.message}`).join(", "),
+          details: validated.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join(", "),
         },
         { status: 400 }
       );

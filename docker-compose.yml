@@ -1,48 +1,73 @@
-version: "3.8"
-
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: khaosat_web_app
-    restart: always
+    build: .
+    restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
     environment:
-      - NODE_ENV=production
-      - MONGODB_URI=mongodb://mongodb:27017/khaosat
-      - AUTH_SECRET=khaosat-kiemtoannn-production-secret-key-2026-very-secure
-      - NEXT_PUBLIC_APP_URL=http://localhost:3000
+      NODE_ENV: production
+      MONGODB_URI: ${MONGODB_URI:?Cau hinh URI cua tai khoan ung dung}
+      AUTH_SECRET: ${AUTH_SECRET:?Cau hinh khoa phien ngau nhien}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:?Cau hinh URL HTTPS}
+      NEXT_PUBLIC_APP_URL: ${APP_PUBLIC_URL:?Cau hinh URL HTTPS}
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-khaosat_prod_session}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}
+      SMTP_ENCRYPTION_KEY: ${SMTP_ENCRYPTION_KEY:-}
+      APP_WORKERS: ${APP_WORKERS:-1}
+      MONGO_POOL_SIZE: ${MONGO_POOL_SIZE:-24}
+      SURVEY_SHARED_RPM: ${SURVEY_SHARED_RPM:-1200}
+      SURVEY_IP_RPM: ${SURVEY_IP_RPM:-300}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
     depends_on:
       mongodb:
         condition: service_healthy
-    networks:
-      - khaosat_network
+    networks: [web, database]
+
+  bootstrap:
+    profiles: [tools]
+    build:
+      context: .
+      target: bootstrap
+    environment:
+      NODE_ENV: production
+      MONGODB_URI: ${MONGODB_URI:?Cau hinh URI cua tai khoan ung dung}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:?Cau hinh URL HTTPS}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks: [database]
 
   mongodb:
     image: mongo:7.0
-    container_name: khaosat_mongodb
-    restart: always
-    ports:
-      - "27017:27017"
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?Cau hinh nguoi quan tri MongoDB}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?Cau hinh mat khau quan tri MongoDB}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-khaosat_prod}
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:?Cau hinh nguoi dung MongoDB cua ung dung}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Cau hinh mat khau MongoDB cua ung dung}
     volumes:
       - mongo_data:/data/db
-      - ./scripts/mongo-init:/docker-entrypoint-initdb.d
+      - ./scripts/mongo-init/01-app-user.js:/docker-entrypoint-initdb.d/01-app-user.js:ro
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD-SHELL", "mongosh --quiet --username \"$$MONGO_APP_USERNAME\" --password \"$$MONGO_APP_PASSWORD\" --authenticationDatabase \"$$MONGO_INITDB_DATABASE\" --eval 'quit(db.adminCommand({ping:1}).ok ? 0 : 1)'"]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 10s
-    networks:
-      - khaosat_network
+      retries: 10
+    networks: [database]
 
 volumes:
   mongo_data:
-    name: khaosat_mongo_data
 
 networks:
-  khaosat_network:
-    name: khaosat_network
-    driver: bridge
+  web:
+  database:
+    internal: true

@@ -1,33 +1,20 @@
 import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/auth";
 import { UserAdminService } from "@/services/user-admin.service";
 import { CreateUserSchema } from "@/lib/validations/user-admin.schema";
+import { UserFilters } from "@/lib/validations/user-admin.schema";
 import { logActionFromRequest } from "@/lib/audit-logger";
+import { Province } from "@/models/Province";
 
 export async function GET(req: NextRequest) {
   const access = await authorizeAdmin(req, "users", "GET");
   if (!access.ok) return access.response;
 
   try {
-    const session = getSessionFromRequest(req);
-    if (!session || (session.role !== "TECHNICAL_ADMIN" && session.role !== "SYSTEM_ADMIN")) {
-      return NextResponse.json(
-        { success: false, error: "Bạn không có quyền truy cập danh sách người dùng." },
-        { status: 403 }
-      );
-    }
-
-    const { searchParams } = new URL(req.url);
-    const query = searchParams.get("query") || undefined;
-    const role = searchParams.get("role") || undefined;
-    const isActiveParam = searchParams.get("isActive");
-    const isActive = isActiveParam === "true" ? true : isActiveParam === "false" ? false : undefined;
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "20", 10);
-
+    const filters = UserFilters.safeParse(Object.fromEntries(req.nextUrl.searchParams));
+    if (!filters.success) return NextResponse.json({ success: false, error: "Bộ lọc không hợp lệ." }, { status: 400 });
     const [result, stats] = await Promise.all([
-      UserAdminService.getUsers({ query, role, isActive, page, limit }),
+      UserAdminService.getUsers(filters.data),
       UserAdminService.getUserStats(),
     ]);
 
@@ -37,9 +24,9 @@ export async function GET(req: NextRequest) {
       pagination: result.pagination,
       stats,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error.message || "Lỗi khi lấy danh sách người dùng." },
+      { success: false, error: "Lỗi khi lấy danh sách người dùng." },
       { status: 500 }
     );
   }
@@ -50,15 +37,9 @@ export async function POST(req: NextRequest) {
   if (!access.ok) return access.response;
 
   try {
-    const session = getSessionFromRequest(req);
-    if (!session || (session.role !== "TECHNICAL_ADMIN" && session.role !== "SYSTEM_ADMIN")) {
-      return NextResponse.json(
-        { success: false, error: "Bạn không có quyền tạo tài khoản người dùng." },
-        { status: 403 }
-      );
-    }
+    const session = access.session;
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
     const parsed = CreateUserSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -67,29 +48,64 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const newUser = await UserAdminService.createUser(parsed.data);
+    if (session.role === "SCHOOL_VIEWER") {
+      if (parsed.data.role !== "LOCAL_COORDINATOR") {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Tài khoản Trường chỉ được phép tạo tài khoản Đầu mối Địa phương (Đơn vị).",
+          },
+          { status: 403 }
+        );
+      }
+      if (!parsed.data.assignedProvinceCodes || parsed.data.assignedProvinceCodes.length === 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Vui lòng chọn ít nhất 1 tỉnh/thành phố phụ trách cho tài khoản Đơn vị.",
+          },
+          { status: 400 }
+        );
+      }
+      if (!parsed.data.assignedProvinceCodes.every(code => session.assignedProvinceCodes.includes(code))) {
+        return NextResponse.json({ success: false, error: "Địa bàn nằm ngoài phạm vi tạo tài khoản được cấp cho Trường." }, { status: 403 });
+      }
+    }
+    const provinceCodes = [...new Set(parsed.data.assignedProvinceCodes)];
+    if (provinceCodes.length && await Province.countDocuments({
+      provinceCode: { $in: provinceCodes }, isActive: true,
+    }) !== provinceCodes.length) {
+      return NextResponse.json({ success: false, error: "Tỉnh/thành được chọn không tồn tại hoặc đã ngừng hoạt động." }, { status: 400 });
+    }
 
-    // Ghi log kiểm toán
+    const newUser = await UserAdminService.createUser({ ...parsed.data, assignedProvinceCodes: provinceCodes });
+    const createdId = String(newUser._id);
+
     await logActionFromRequest(req, {
       action: "USER_CREATE",
       module: "USER_ADMIN",
       description: `Tạo tài khoản người dùng mới: ${newUser.username} (${newUser.fullName})`,
       targetResource: "User",
-      targetId: (newUser as any)._id?.toString(),
+      targetId: createdId,
       details: {
         username: newUser.username,
         role: newUser.role,
         organization: newUser.organization,
+        emailStatus: newUser.emailDeliveryStatus,
       },
     });
 
     return NextResponse.json(
-      { success: true, message: "Tạo tài khoản thành công", data: newUser },
+      {
+        success: true,
+        message: newUser.isActive ? "Đã tạo tài khoản. Thư kích hoạt đã được xếp hàng gửi." : "Đã tạo tài khoản đang khóa.",
+        data: newUser,
+      },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error.message || "Lỗi khi tạo người dùng." },
+      { success: false, error: error instanceof Error && error.message.includes("đã") ? "Tên đăng nhập hoặc email đã được sử dụng." : "Lỗi khi tạo người dùng." },
       { status: 400 }
     );
   }

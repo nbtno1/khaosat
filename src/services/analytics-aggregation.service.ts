@@ -3,13 +3,43 @@ import { connectToDatabase } from "@/lib/db";
 import { SurveyResponse, ISurveyResponse } from "@/models/SurveyResponse";
 import { CapacityGapService } from "./capacity-gap.service";
 import { ALL_WORKGROUP_IDS, RoleId } from "@/lib/validations/survey.schema";
-import fs from "fs";
-import path from "path";
+import seedSchema from "@/data/seed-schema-3.3.json";
+import { SurveySchemaConfig, type ISurveySchemaConfig } from "@/models/SurveySchemaConfig";
 
 export interface AnalyticsFilter {
   campaignId?: string;
+  campaignIds?: string[];
   provinceCode?: string;
   agencyCode?: string;
+  schemaVersion?: string;
+}
+
+type ReportCatalog = Pick<ISurveySchemaConfig, "workgroups" | "difficulties" | "learningFormats">;
+
+export class ReportVersionError extends Error {}
+
+function reportVersion(records: ReadonlyArray<{ schemaVersion?: string }>, assigned?: string) {
+  const versions = new Set(records.map(record => record.schemaVersion).filter(Boolean));
+  if (assigned) versions.add(assigned);
+  if (versions.size > 1) throw new ReportVersionError("Chọn một đợt có cùng phiên bản bộ phiếu để đối chiếu báo cáo.");
+  return [...versions][0] || "3.3";
+}
+
+async function loadReportCatalog(version: string): Promise<ReportCatalog> {
+  await connectToDatabase();
+  const catalog = await SurveySchemaConfig.findOne({ version, isApproved: true })
+    .select("workgroups difficulties learningFormats").lean();
+  if (catalog) return catalog;
+  if (version === "3.3") return seedSchema as ReportCatalog;
+  throw new ReportVersionError("Chưa có danh mục đã duyệt cho bộ phiếu của báo cáo.");
+}
+function responseFilter(filter: AnalyticsFilter) {
+  return {
+    ...(filter.campaignId ? { campaignId: new Types.ObjectId(filter.campaignId) }
+      : filter.campaignIds ? { campaignId: { $in: filter.campaignIds.map(id => new Types.ObjectId(id)) } } : {}),
+    ...(filter.provinceCode ? { "part1.provinceCode": filter.provinceCode } : {}),
+    ...(filter.agencyCode ? { "part1.agencyCode": filter.agencyCode } : {}),
+  };
 }
 
 export class AnalyticsAggregationService {
@@ -19,19 +49,7 @@ export class AnalyticsAggregationService {
   static async getValidResponses(filter: AnalyticsFilter = {}): Promise<any[]> {
     try {
       await connectToDatabase();
-      const query: Record<string, any> = {
-        reviewStatus: "VALID",
-      };
-
-      if (filter.campaignId) {
-        query.campaignId = new Types.ObjectId(filter.campaignId);
-      }
-      if (filter.provinceCode) {
-        query["part1.provinceCode"] = filter.provinceCode;
-      }
-      if (filter.agencyCode) {
-        query["part1.agencyCode"] = filter.agencyCode;
-      }
+      const query = { ...responseFilter(filter), reviewStatus: "VALID" as const };
 
       const records = await SurveyResponse.find(query).lean();
       return records;
@@ -46,16 +64,7 @@ export class AnalyticsAggregationService {
   static async getExcludedResponses(filter: AnalyticsFilter = {}): Promise<any[]> {
     try {
       await connectToDatabase();
-      const query: Record<string, any> = {
-        reviewStatus: "EXCLUDED",
-      };
-
-      if (filter.campaignId) {
-        query.campaignId = new Types.ObjectId(filter.campaignId);
-      }
-      if (filter.provinceCode) {
-        query["part1.provinceCode"] = filter.provinceCode;
-      }
+      const query = { ...responseFilter(filter), reviewStatus: "EXCLUDED" as const };
 
       const records = await SurveyResponse.find(query).lean();
       return records;
@@ -68,8 +77,8 @@ export class AnalyticsAggregationService {
    * BẢNG B1: NGƯỜI TRẢ LỜI
    * Phân loại theo Cơ quan/đơn vị, vị trí việc làm và tư cách làm việc
    */
-  static async generateTableB1(filter: AnalyticsFilter = {}) {
-    const [validResponses, excludedResponses] = await Promise.all([
+  static async generateTableB1(filter: AnalyticsFilter = {}, sample?: Awaited<ReturnType<typeof AnalyticsAggregationService.loadSample>>) {
+    const [validResponses, excludedResponses] = sample ? [sample.valid, sample.excluded] : await Promise.all([
       this.getValidResponses(filter),
       this.getExcludedResponses(filter),
     ]);
@@ -166,18 +175,14 @@ export class AnalyticsAggregationService {
    * BẢNG B2: NHÓM CÔNG VIỆC
    * 16 Nhóm công việc x 4 Trạng thái (Tổng 4 cột = 100%)
    */
-  static async generateTableB2(filter: AnalyticsFilter = {}) {
-    const validResponses = await this.getValidResponses(filter);
+  static async generateTableB2(filter: AnalyticsFilter = {}, supplied?: Awaited<ReturnType<typeof AnalyticsAggregationService.loadSample>>["valid"], catalog?: ReportCatalog) {
+    const validResponses = supplied ?? await this.getValidResponses(filter);
     // Loại trừ người ngoài đối tượng theo quy cách Spec 02 & Spec 12
     const inScopeResponses = validResponses.filter((r) => !r.isOutOfScope);
     const denominator = inScopeResponses.length;
 
     // Load schema for workgroup titles
-    const schemaPath = path.join(process.cwd(), "src/data/seed-schema-3.3.json");
-    let schemaWgs: any[] = [];
-    if (fs.existsSync(schemaPath)) {
-      schemaWgs = JSON.parse(fs.readFileSync(schemaPath, "utf-8")).workgroups || [];
-    }
+    const schemaWgs = (catalog ?? await loadReportCatalog(reportVersion(validResponses, filter.schemaVersion))).workgroups;
 
     const rows = ALL_WORKGROUP_IDS.map((wgId) => {
       const def = schemaWgs.find((w: any) => w.id === wgId);
@@ -224,18 +229,14 @@ export class AnalyticsAggregationService {
    * BẢNG B3: KHẢ NĂNG THỰC HIỆN VÀ KHOẢNG THIẾU HỤT NĂNG LỰC
    * Nhóm công việc x 4 Vai trò (Người đang thực hiện) + Dòng người chưa có dịp
    */
-  static async generateTableB3(filter: AnalyticsFilter = {}) {
-    await CapacityGapService.loadBenchmarkMatrix("3.3");
-
-    const validResponses = await this.getValidResponses(filter);
+  static async generateTableB3(filter: AnalyticsFilter = {}, supplied?: Awaited<ReturnType<typeof AnalyticsAggregationService.loadSample>>["valid"], catalog?: ReportCatalog) {
+    const validResponses = supplied ?? await this.getValidResponses(filter);
+    const schemaVersion = reportVersion(validResponses, filter.schemaVersion);
+    await CapacityGapService.loadBenchmarkMatrix(schemaVersion);
     const inScopeResponses = validResponses.filter((r) => !r.isOutOfScope);
 
     // Load schema for workgroup titles
-    const schemaPath = path.join(process.cwd(), "src/data/seed-schema-3.3.json");
-    let schemaWgs: any[] = [];
-    if (fs.existsSync(schemaPath)) {
-      schemaWgs = JSON.parse(fs.readFileSync(schemaPath, "utf-8")).workgroups || [];
-    }
+    const schemaWgs = (catalog ?? await loadReportCatalog(reportVersion(validResponses, filter.schemaVersion))).workgroups;
 
     const roles: RoleId[] = ["DIRECT", "ADVISORY", "SUPERVISORY", "APPROVAL"];
     const rows: any[] = [];
@@ -264,7 +265,7 @@ export class AnalyticsAggregationService {
           wgId,
           rId,
           selfLevels,
-          "3.3"
+          schemaVersion
         );
 
         rows.push({
@@ -307,15 +308,11 @@ export class AnalyticsAggregationService {
    * BẢNG B4: NỘI DUNG CẦN HỌC
    * Nhóm công việc x Nội dung học x Mức độ cần học
    */
-  static async generateTableB4(filter: AnalyticsFilter = {}) {
-    const validResponses = await this.getValidResponses(filter);
+  static async generateTableB4(filter: AnalyticsFilter = {}, supplied?: Awaited<ReturnType<typeof AnalyticsAggregationService.loadSample>>["valid"], catalog?: ReportCatalog) {
+    const validResponses = supplied ?? await this.getValidResponses(filter);
     const inScopeResponses = validResponses.filter((r) => !r.isOutOfScope);
 
-    const schemaPath = path.join(process.cwd(), "src/data/seed-schema-3.3.json");
-    let schemaWgs: any[] = [];
-    if (fs.existsSync(schemaPath)) {
-      schemaWgs = JSON.parse(fs.readFileSync(schemaPath, "utf-8")).workgroups || [];
-    }
+    const schemaWgs = (catalog ?? await loadReportCatalog(reportVersion(validResponses, filter.schemaVersion))).workgroups;
 
     const rows: any[] = [];
 
@@ -371,15 +368,11 @@ export class AnalyticsAggregationService {
    * BẢNG B5: KHÓ KHĂN
    * Nhóm công việc x 6 Loại khó khăn & Không khó khăn
    */
-  static async generateTableB5(filter: AnalyticsFilter = {}) {
-    const validResponses = await this.getValidResponses(filter);
+  static async generateTableB5(filter: AnalyticsFilter = {}, supplied?: Awaited<ReturnType<typeof AnalyticsAggregationService.loadSample>>["valid"], catalog?: ReportCatalog) {
+    const validResponses = supplied ?? await this.getValidResponses(filter);
     const inScopeResponses = validResponses.filter((r) => !r.isOutOfScope);
 
-    const schemaPath = path.join(process.cwd(), "src/data/seed-schema-3.3.json");
-    let schemaData: any = { workgroups: [], difficulties: [] };
-    if (fs.existsSync(schemaPath)) {
-      schemaData = JSON.parse(fs.readFileSync(schemaPath, "utf-8"));
-    }
+    const schemaData = catalog ?? await loadReportCatalog(reportVersion(validResponses, filter.schemaVersion));
 
     const rows: any[] = [];
 
@@ -420,7 +413,7 @@ export class AnalyticsAggregationService {
           workgroupTitle: wg.title,
           difficultyId: diff.id,
           difficultyTitle: diff.title,
-          category: diff.category || "NGOAI_DAO_TAO",
+          category: seedSchema.difficulties.find(option => option.id === diff.id)?.category || "NGOAI_DAO_TAO",
           doingDenominator,
           count,
           percentage,
@@ -438,16 +431,12 @@ export class AnalyticsAggregationService {
    * BẢNG B6: HÌNH THỨC HỌC VÀ GIỚI HẠN DỮ LIỆU
    * 5 Hình thức học x Số người chọn và %
    */
-  static async generateTableB6(filter: AnalyticsFilter = {}) {
-    const validResponses = await this.getValidResponses(filter);
+  static async generateTableB6(filter: AnalyticsFilter = {}, supplied?: Awaited<ReturnType<typeof AnalyticsAggregationService.loadSample>>["valid"], catalog?: ReportCatalog) {
+    const validResponses = supplied ?? await this.getValidResponses(filter);
     const inScopeResponses = validResponses.filter((r) => !r.isOutOfScope);
     const denominator = inScopeResponses.length;
 
-    const schemaPath = path.join(process.cwd(), "src/data/seed-schema-3.3.json");
-    let formats: any[] = [];
-    if (fs.existsSync(schemaPath)) {
-      formats = JSON.parse(fs.readFileSync(schemaPath, "utf-8")).learningFormats || [];
-    }
+    const formats = (catalog ?? await loadReportCatalog(reportVersion(validResponses, filter.schemaVersion))).learningFormats;
 
     const rows = formats.map((fmt) => {
       let count = 0;
@@ -484,18 +473,32 @@ export class AnalyticsAggregationService {
   /**
    * TỔNG HỢP TRỌN BỘ 6 BẢNG (B1 ĐẾN B6)
    */
-  static async generateAllTables(filter: AnalyticsFilter = {}) {
+  static async loadSample(filter: AnalyticsFilter, compact = false) {
+    await connectToDatabase();
+    const responses = await SurveyResponse.find({ ...responseFilter(filter), reviewStatus: { $in: ["VALID", "EXCLUDED"] } })
+      .select(compact ? "schemaVersion reviewStatus exclusionReason isOutOfScope part1.provinceCode part1.communeCode part1.agencyCode part1.agencyName part1.positionCode part1.positionTitle part1.capacities part2.workgroupStatuses part3 part4.preferredFormats" : "-originalSubmission -reviewHistory").lean();
+    return {
+      valid: responses.filter(item => item.reviewStatus === "VALID"),
+      excluded: responses.filter(item => item.reviewStatus === "EXCLUDED"),
+    };
+  }
+
+  static async generateAllTables(filter: AnalyticsFilter = {}, supplied?: Awaited<ReturnType<typeof AnalyticsAggregationService.loadSample>>) {
+    const sample = supplied ?? await this.loadSample(filter, true);
+    const schemaVersion = reportVersion([...sample.valid, ...sample.excluded], filter.schemaVersion);
+    const catalog = await loadReportCatalog(schemaVersion);
+    const scoped = { ...filter, schemaVersion };
     const [b1, b2, b3, b4, b5, b6] = await Promise.all([
-      this.generateTableB1(filter),
-      this.generateTableB2(filter),
-      this.generateTableB3(filter),
-      this.generateTableB4(filter),
-      this.generateTableB5(filter),
-      this.generateTableB6(filter),
+      this.generateTableB1(filter, sample),
+      this.generateTableB2(scoped, sample.valid, catalog),
+      this.generateTableB3(scoped, sample.valid, catalog),
+      this.generateTableB4(scoped, sample.valid, catalog),
+      this.generateTableB5(scoped, sample.valid, catalog),
+      this.generateTableB6(scoped, sample.valid, catalog),
     ]);
 
     return {
-      schemaVersion: "3.3",
+      schemaVersion,
       generatedAt: new Date(),
       filter,
       b1,

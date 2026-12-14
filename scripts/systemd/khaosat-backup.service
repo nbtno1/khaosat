@@ -1,0 +1,13 @@
+[Unit]
+Description=Sao lưu dữ liệu KHAOSAT
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=khaosat
+WorkingDirectory=/opt/khaosat
+EnvironmentFile=/etc/khaosat/backup.env
+ExecStart=/usr/bin/node scripts/snapshot.cjs backup
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true

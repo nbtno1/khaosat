@@ -2,9 +2,10 @@ import type { NextConfig } from "next";
 import path from "path";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["exceljs"],
   reactStrictMode: true,
   poweredByHeader: false,
-  output: process.env.ADMIN_DEMO_LOCAL === "true" ? undefined : "standalone",
+  output: process.env.ADMIN_DEMO_LOCAL === "true" && process.env.ADMIN_DEMO_STANDALONE !== "true" ? undefined : "standalone",
   outputFileTracingRoot: path.join(__dirname),
   experimental: {
     cpus: process.env.ADMIN_DEMO_LOCAL === "true" ? 1 : undefined,

@@ -1,18 +1,17 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { submitWithRetry } from "@/lib/survey-retry";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import type { Part1AgencyOption } from "@/lib/survey-part1-catalog";
+import { filterActiveSurveyAgencies } from "@/lib/survey-part1-catalog";
+import { resolveSurveyPosition, type SurveyPositionMapping } from "@/lib/survey-position";
 import {
   ALL_WORKGROUP_IDS,
   WorkgroupStatus,
   RoleId,
-  Capacity,
-  ExperienceYears,
-  UrgencyLevel,
-  LearningFormat,
   isUserOutOfScope,
   getActiveWorkgroupsForPart3,
   Part1Data,
-  Part2Data,
   WorkgroupEvaluation,
   Part4Data,
 } from "@/lib/validations/survey.schema";
@@ -27,6 +26,7 @@ export interface SurveyLinkMeta {
   provinceCode: string;
   provinceName: string;
   communes: Array<{ code: string; name: string; districtName?: string }>;
+  part1Agencies?: Part1AgencyOption[];
   isPilot: boolean;
   status: string;
 }
@@ -49,13 +49,46 @@ export interface SchemaConfigData {
   difficulties: Array<{ id: string; title: string; isExclusive?: boolean; category?: string }>;
   urgencyLevels: Array<{ id: string; title: string }>;
   learningFormats: Array<{ id: string; title: string }>;
+  positionMappings?: SurveyPositionMapping[];
 }
 
-export function useSurveyFormState(linkMeta: SurveyLinkMeta, schemaData: SchemaConfigData) {
+export function useSurveyFormState(linkMeta: SurveyLinkMeta, schemaData: SchemaConfigData, preview = false) {
   const [step, setStep] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [retrySeconds, setRetrySeconds] = useState(0);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const sending = useRef(false);
+  const submissionId = useRef<string>(null);
   const [submitSuccess, setSubmitSuccess] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const pendingKey = "pending-survey:" + linkMeta.linkId;
+  const [checking,setChecking] = useState(true);
+  const [recovery,setRecovery] = useState("");
+  useEffect(()=>{
+    if(preview){setChecking(false);return;}
+    const check = new AbortController();
+    async function recover(){
+      try {
+        const stored = sessionStorage.getItem(pendingKey);
+        if (!stored) return;
+        const pending = JSON.parse(stored);
+        if (Date.now()-pending.at > 3600000) {sessionStorage.removeItem(pendingKey);return;}
+        submissionId.current = pending.id;
+        const result=await fetch("/api/public/survey/receipt",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({token:linkMeta.token,submissionId:pending.id}),signal:check.signal});
+        if (!result.ok) throw Error();
+        const data=await result.json();
+        if (check.signal.aborted)return;
+        if(data.received){sessionStorage.removeItem(pendingKey);setSubmitSuccess(true);}
+        else setRecovery("Chưa thấy phiếu lần trước. Có thể nhập lại để gửi cùng mã.");
+      }catch{if(!check.signal.aborted)setRecovery("Chưa kiểm tra được lần gửi trước. Hãy tải lại khi có mạng.");}
+      finally{if(!check.signal.aborted)setChecking(false);}
+    }
+    void recover();
+    return ()=>check.abort();
+  },[linkMeta.token,pendingKey,preview]);
 
   // PART 1 STATE
   const [part1, setPart1] = useState<Partial<Part1Data>>({
@@ -75,75 +108,76 @@ export function useSurveyFormState(linkMeta: SurveyLinkMeta, schemaData: SchemaC
   });
 
   // POSITION MAPPING DATA
-  const [suggestedWorkgroupIds, setSuggestedWorkgroupIds] = useState<string[]>([]);
-  const [commonRoleId, setCommonRoleId] = useState<RoleId | null>(null);
-  const [estimatedMinutes, setEstimatedMinutes] = useState<number>(15);
+  const position = useMemo(() => resolveSurveyPosition(
+    filterActiveSurveyAgencies(linkMeta.part1Agencies),
+    schemaData.positionMappings ?? [],
+    part1.agencyCode ?? "",
+    part1.positionCode ?? "",
+    schemaData.workgroups.map(group => group.id)
+  ), [linkMeta.part1Agencies, schemaData, part1.agencyCode, part1.positionCode]);
+  const suggestedWorkgroupIds = useMemo(() => position?.groupIds ?? [], [position]);
+  const commonRoleId = position?.commonRoleId ?? null;
+  const estimatedMinutes = position?.estimatedMinutes ?? 15;
+  const hasPositionMapping = Boolean(position?.groupIds.length);
 
-  // Fetch position mapping when agencyCode or positionCode changes
-  useEffect(() => {
-    if (part1.agencyCode && part1.positionCode) {
-      fetch(
-        `/api/public/survey/position-mapping?agencyCode=${part1.agencyCode}&positionCode=${part1.positionCode}&version=${schemaData.version || "3.3"}`
-      )
-        .then((r) => r.json())
-        .then((res) => {
-          if (res.success && res.data) {
-            setSuggestedWorkgroupIds(res.data.suggestedWorkgroupIds || []);
-            setCommonRoleId(res.data.commonRoleId || null);
-            setEstimatedMinutes(res.data.estimatedMinutes || 15);
-          }
-        })
-        .catch((err) => console.error("Error fetching position mapping:", err));
-    } else {
-      setSuggestedWorkgroupIds([]);
-    }
-  }, [part1.agencyCode, part1.positionCode, schemaData.version]);
-
-  // PART 2 STATE: 16 Workgroups (default empty, NO default selection per Rule 1)
+  // PART 2 STATE: 16 Workgroups
   const [workgroupStatuses, setWorkgroupStatuses] = useState<Record<string, WorkgroupStatus>>({});
   const [otherWorkText, setOtherWorkText] = useState<string>("");
 
-  // PART 3 STATE: Active workgroups dynamic evaluations
-  const [part3Evaluations, setPart3Evaluations] = useState<Record<string, Partial<WorkgroupEvaluation>>>({});
+  // PART 3 STATE
+  const [part3Evaluations, setPart3Evaluations] = useState<
+    Record<string, Partial<WorkgroupEvaluation>>
+  >({});
   const [currentPart3Index, setCurrentPart3Index] = useState<number>(0);
 
-  // PART 4 STATE: Learning Preferences & General Feedback
+  useEffect(() => {
+    setCurrentPart3Index(0);
+  }, [part1.agencyCode, part1.positionCode]);
+
+  // PART 4 STATE
   const [part4, setPart4] = useState<Partial<Part4Data>>({
     learningFormats: [],
     generalFeedback: "",
   });
 
-  // Helper: Is User completely Out-of-Scope (Early Exit)
-  const isOutOfScope = useMemo(() => {
-    return isUserOutOfScope(workgroupStatuses);
-  }, [workgroupStatuses]);
-
-  // Helper: List of workgroups that require Part III evaluation
-  const activeWorkgroupIds = useMemo(() => {
-    return getActiveWorkgroupsForPart3(workgroupStatuses);
-  }, [workgroupStatuses]);
-
-  // Sorted workgroups list for Step 2 (Suggested workgroups at top per Rule 1)
-  const sortedWorkgroups = useMemo(() => {
+  const visibleWorkgroups = useMemo(() => {
     const suggestedSet = new Set(suggestedWorkgroupIds);
-    return [...schemaData.workgroups].sort((a, b) => {
-      const aSuggested = suggestedSet.has(a.id);
-      const bSuggested = suggestedSet.has(b.id);
-      if (aSuggested && !bSuggested) return -1;
-      if (!aSuggested && bSuggested) return 1;
-      return a.order - b.order;
-    });
+    const base = [...schemaData.workgroups].sort((a, b) => a.order - b.order);
+    return base.filter((w) => suggestedSet.has(w.id));
   }, [schemaData.workgroups, suggestedWorkgroupIds]);
 
-  // Rule 9: Backward Navigation State Cleanup
+  const effectiveWorkgroupStatuses = useMemo(() => {
+    const visibleSet = new Set(visibleWorkgroups.map((w) => w.id));
+    const result: Record<string, WorkgroupStatus> = {};
+    for (const id of ALL_WORKGROUP_IDS) {
+      result[id] = visibleSet.has(id)
+        ? workgroupStatuses[id] || "KHONG_DUOC_GIAO"
+        : "KHONG_DUOC_GIAO";
+    }
+    return result;
+  }, [visibleWorkgroups, workgroupStatuses]);
+
+  const isOutOfScope = useMemo(() => {
+    return isUserOutOfScope(effectiveWorkgroupStatuses);
+  }, [effectiveWorkgroupStatuses]);
+
+  const activeWorkgroupIds = useMemo(() => {
+    return getActiveWorkgroupsForPart3(effectiveWorkgroupStatuses);
+  }, [effectiveWorkgroupStatuses]);
+
+  const sortedWorkgroups = visibleWorkgroups;
+
   const updateWorkgroupStatus = useCallback(
     (wgId: string, newStatus: WorkgroupStatus) => {
-      setWorkgroupStatuses((prev) => {
-        const next = { ...prev, [wgId]: newStatus };
-        return next;
-      });
+      const old = part3Evaluations[wgId];
+      const removesGroup = newStatus === "CHI_PHOI_HOP" || newStatus === "KHONG_DUOC_GIAO";
+      const removesDifficulties = newStatus === "CHUA_CO_DIP" && Boolean(old?.difficulties?.length);
+      if (((old && removesGroup) || removesDifficulties) &&
+          !window.confirm(removesGroup
+            ? "Đổi trạng thái sẽ bỏ phần đánh giá đã nhập cho nhóm này. Tiếp tục?"
+            : "Đổi trạng thái sẽ bỏ lựa chọn khó khăn của nhóm này. Tiếp tục?")) return;
+      setWorkgroupStatuses((prev) => ({ ...prev, [wgId]: newStatus }));
 
-      // Cleanup Part 3 if status changed to CHI_PHOI_HOP or KHONG_DUOC_GIAO
       if (newStatus === "CHI_PHOI_HOP" || newStatus === "KHONG_DUOC_GIAO") {
         setPart3Evaluations((prev) => {
           const next = { ...prev };
@@ -151,7 +185,6 @@ export function useSurveyFormState(linkMeta: SurveyLinkMeta, schemaData: SchemaC
           return next;
         });
       } else if (newStatus === "CHUA_CO_DIP") {
-        // Clear difficulties if changed to CHUA_CO_DIP (Rule 5 & 9)
         setPart3Evaluations((prev) => {
           const existing = prev[wgId];
           if (!existing) return prev;
@@ -166,10 +199,9 @@ export function useSurveyFormState(linkMeta: SurveyLinkMeta, schemaData: SchemaC
         });
       }
     },
-    []
+    [part3Evaluations]
   );
 
-  // Update Part 3 evaluation for a specific workgroup
   const updateWorkgroupEvaluation = useCallback(
     (wgId: string, updater: (prev: Partial<WorkgroupEvaluation>) => Partial<WorkgroupEvaluation>) => {
       setPart3Evaluations((prev) => {
@@ -192,13 +224,17 @@ export function useSurveyFormState(linkMeta: SurveyLinkMeta, schemaData: SchemaC
     [workgroupStatuses, commonRoleId]
   );
 
-  // Submit Handler
   const submitSurvey = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    const request = new AbortController();
+    controller.current = request;
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
-      // Build Part 3 array
+      submissionId.current ||= Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        byte => byte.toString(16).padStart(2, "0")).join("");
       const part3Array: WorkgroupEvaluation[] = activeWorkgroupIds.map((wgId) => {
         const e = part3Evaluations[wgId] || {};
         return {
@@ -214,7 +250,8 @@ export function useSurveyFormState(linkMeta: SurveyLinkMeta, schemaData: SchemaC
       });
 
       const payload = {
-        token: linkMeta.token || (linkMeta as any).token,
+        token: linkMeta.token,
+        submissionId: submissionId.current,
         schemaVersion: schemaData.version || "3.3",
         part1: {
           provinceCode: part1.provinceCode,
@@ -232,7 +269,7 @@ export function useSurveyFormState(linkMeta: SurveyLinkMeta, schemaData: SchemaC
           experienceYears: part1.experienceYears,
         },
         part2: {
-          workgroupStatuses,
+          workgroupStatuses: effectiveWorkgroupStatuses,
           otherWorkText: otherWorkText || undefined,
         },
         part3: isOutOfScope ? [] : part3Array,
@@ -244,21 +281,22 @@ export function useSurveyFormState(linkMeta: SurveyLinkMeta, schemaData: SchemaC
             },
       };
 
-      const res = await fetch("/api/public/survey/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      try {sessionStorage.setItem(pendingKey,JSON.stringify({id:submissionId.current,at:Date.now()}));} catch { /* Storage may be disabled. */ }
+      const res = await submitWithRetry(JSON.stringify(payload), request.signal, setRetrySeconds);
 
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
         throw new Error(json.error?.message || "Gửi phiếu thất bại. Vui lòng thử lại.");
       }
 
+      try {sessionStorage.removeItem(pendingKey);} catch { /* Storage may be disabled. */ }
       setSubmitSuccess(true);
     } catch (err: any) {
+      if (request.signal.aborted) return;
       setSubmitError(err.message || "Lỗi mạng hoặc máy chủ khi gửi phiếu.");
     } finally {
+      sending.current = false;
+      setRetrySeconds(0);
       setIsSubmitting(false);
     }
   };
@@ -266,12 +304,14 @@ export function useSurveyFormState(linkMeta: SurveyLinkMeta, schemaData: SchemaC
   return {
     step,
     setStep,
+    checking, recovery, retrySeconds,
     isSubmitting,
     submitSuccess,
     submitError,
     part1,
     setPart1,
     suggestedWorkgroupIds,
+    hasPositionMapping,
     commonRoleId,
     estimatedMinutes,
     workgroupStatuses,

@@ -1,3 +1,4 @@
+import { incident } from "@/lib/operations";
 import { connectToDatabase } from "@/lib/db";
 import { AuditLog, IAuditLog, AuditLogStatus } from "@/models/AuditLog";
 
@@ -46,7 +47,7 @@ export class AuditLogService {
     try {
       await connectToDatabase();
       await AuditLog.create({
-        userId: dto.userId || null,
+        userId: dto.userId || undefined,
         username: dto.username || "anonymous",
         userFullName: dto.userFullName || "",
         userRole: dto.userRole || "",
@@ -54,8 +55,8 @@ export class AuditLogService {
         action: dto.action,
         module: dto.module,
         description: dto.description,
-        targetResource: dto.targetResource || null,
-        targetId: dto.targetId || null,
+        targetResource: dto.targetResource || undefined,
+        targetId: dto.targetId || undefined,
         details: dto.details || {},
         ipAddress: dto.ipAddress || "127.0.0.1",
         userAgent: dto.userAgent || "",
@@ -63,7 +64,7 @@ export class AuditLogService {
         createdAt: new Date(),
       });
     } catch (err) {
-      console.error("[AuditLogService.recordLog] Failed to persist audit log:", err);
+      incident("audit.failed");
     }
   }
 
@@ -79,9 +80,6 @@ export class AuditLogService {
     stats: AuditLogStats;
   }> {
     await connectToDatabase();
-
-    // Tự động seed một số log mẫu nếu DB hoàn toàn trống để giao diện Cục CNTT trực quan
-    await this.seedInitialLogsIfEmpty();
 
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.max(1, Math.min(100, Number(query.limit) || 25));
@@ -119,12 +117,12 @@ export class AuditLogService {
     if (query.startDate || query.endDate) {
       filter.createdAt = {};
       if (query.startDate) {
-        filter.createdAt.$gte = new Date(query.startDate);
+        filter.createdAt.$gte = new Date(/^\d{4}-\d{2}-\d{2}$/.test(query.startDate)
+          ? query.startDate + "T00:00:00+07:00" : query.startDate);
       }
       if (query.endDate) {
-        const end = new Date(query.endDate);
-        end.setHours(23, 59, 59, 999);
-        filter.createdAt.$lte = end;
+        filter.createdAt.$lte = new Date(/^\d{4}-\d{2}-\d{2}$/.test(query.endDate)
+          ? query.endDate + "T23:59:59.999+07:00" : query.endDate);
       }
     }
 
@@ -185,119 +183,4 @@ export class AuditLogService {
     };
   }
 
-  /**
-   * Tạo sẵn lịch sử log khởi tạo nếu database chưa có log nào
-   */
-  private static async seedInitialLogsIfEmpty(): Promise<void> {
-    const count = await AuditLog.countDocuments();
-    if (count > 0) return;
-
-    const now = new Date();
-    const demoLogs = [
-      {
-        username: "system",
-        userFullName: "Hệ thống Khảo sát KTNN",
-        userRole: "SYSTEM",
-        organization: "Kiểm toán nhà nước",
-        action: "SYSTEM_INIT",
-        module: "SYSTEM",
-        description: "Khởi tạo hệ thống Khảo sát Năng lực cấp xã phiên bản Bộ tiêu chuẩn 3.3",
-        targetResource: "Core Platform",
-        status: "SUCCESS",
-        ipAddress: "127.0.0.1",
-        userAgent: "Server Daemon",
-        createdAt: new Date(now.getTime() - 24 * 3600 * 1000 * 2),
-      },
-      {
-        username: "cntt_admin",
-        userFullName: "Cán bộ Cục CNTT — Kiểm toán nhà nước",
-        userRole: "TECHNICAL_ADMIN",
-        organization: "Cục Công nghệ thông tin — Kiểm toán nhà nước",
-        action: "SYNC_ADMIN_UNITS",
-        module: "ADMIN_UNITS",
-        description: "Đồng bộ hóa danh mục gốc 34 tỉnh/thành phố và 3.321 xã/phường hiệu lực 2026",
-        targetResource: "real-provinces.json & real-communes.json",
-        details: { totalProvinces: 34, totalCommunes: 3321 },
-        status: "SUCCESS",
-        ipAddress: "10.0.1.15",
-        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0",
-        createdAt: new Date(now.getTime() - 24 * 3600 * 1000 * 1.5),
-      },
-      {
-        username: "cntt_admin",
-        userFullName: "Cán bộ Cục CNTT — Kiểm toán nhà nước",
-        userRole: "TECHNICAL_ADMIN",
-        organization: "Cục Công nghệ thông tin — Kiểm toán nhà nước",
-        action: "UPDATE_QUESTION",
-        module: "QUESTIONS",
-        description: "Cấu hình chuẩn hóa 14 câu hỏi khảo sát và 16 nhóm công việc",
-        targetResource: "SurveySchemaConfig v3.3",
-        details: { questionsCount: 14, workgroupsCount: 16 },
-        status: "SUCCESS",
-        ipAddress: "10.0.1.15",
-        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0",
-        createdAt: new Date(now.getTime() - 24 * 3600 * 1000 * 1),
-      },
-      {
-        username: "admin",
-        userFullName: "Quản trị viên Hệ thống",
-        userRole: "SYSTEM_ADMIN",
-        organization: "Kiểm toán nhà nước",
-        action: "LOGIN_SUCCESS",
-        module: "AUTH",
-        description: "Quản trị viên đăng nhập thành công vào Cổng Quản trị Hệ thống",
-        targetResource: "Session Auth",
-        status: "SUCCESS",
-        ipAddress: "192.168.1.100",
-        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0",
-        createdAt: new Date(now.getTime() - 4 * 3600 * 1000),
-      },
-      {
-        username: "admin",
-        userFullName: "Quản trị viên Hệ thống",
-        userRole: "SYSTEM_ADMIN",
-        organization: "Kiểm toán nhà nước",
-        action: "EXPORT_EXCEL",
-        module: "ANALYTICS",
-        description: "Xuất dữ liệu 6 Bảng tổng hợp ra file Excel định dạng nội bộ",
-        targetResource: "6_Bang_TongHop_KhaoSat_NoiBo.xlsx",
-        details: { mode: "INTERNAL" },
-        status: "SUCCESS",
-        ipAddress: "192.168.1.100",
-        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0",
-        createdAt: new Date(now.getTime() - 2 * 3600 * 1000),
-      },
-      {
-        username: "guest_unknown",
-        userFullName: "Chưa xác thực",
-        userRole: "UNKNOWN",
-        organization: "Không xác định",
-        action: "LOGIN_FAILED",
-        module: "AUTH",
-        description: "Đăng nhập thất bại do sai mật khẩu tài khoản 'admin'",
-        targetResource: "Session Auth",
-        details: { attemptedUsername: "admin" },
-        status: "FAILED",
-        ipAddress: "113.190.23.45",
-        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
-        createdAt: new Date(now.getTime() - 1 * 3600 * 1000),
-      },
-      {
-        username: "cntt_admin",
-        userFullName: "Cán bộ Cục CNTT — Kiểm toán nhà nước",
-        userRole: "TECHNICAL_ADMIN",
-        organization: "Cục Công nghệ thông tin — Kiểm toán nhà nước",
-        action: "LOGIN_SUCCESS",
-        module: "AUTH",
-        description: "Cán bộ Cục CNTT đăng nhập phiên làm việc với đặc quyền xem Log hệ thống",
-        targetResource: "Session Auth",
-        status: "SUCCESS",
-        ipAddress: "10.0.1.15",
-        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0",
-        createdAt: new Date(now.getTime() - 30 * 60 * 1000),
-      },
-    ];
-
-    await AuditLog.insertMany(demoLogs);
-  }
 }

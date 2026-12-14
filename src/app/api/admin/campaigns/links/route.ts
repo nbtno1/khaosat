@@ -2,6 +2,7 @@ import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
 import { CampaignLinkService } from "@/services/campaign-link.service";
+import { resolvePublicOrigin } from "@/lib/request-origin";
 
 export async function GET(req: NextRequest) {
   const access = await authorizeAdmin(req, "campaigns", "GET");
@@ -16,9 +17,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const host = req.headers.get("host") || "localhost:3000";
-    const protocol = req.headers.get("x-forwarded-proto") || "http";
-    const baseUrl = `${protocol}://${host}`;
+    const baseUrl = resolvePublicOrigin(req);
 
     const { items, stats } = await CampaignLinkService.getLinksOverview(baseUrl);
 

@@ -29,7 +29,7 @@ export class CapacityGapService {
    * Tải toàn bộ ma trận benchmark vào bộ nhớ đệm
    */
   static async loadBenchmarkMatrix(schemaVersion: string = "3.3"): Promise<void> {
-    if (this.benchmarkCache.size > 0) return;
+    if ([...this.benchmarkCache.values()].some(row => row.schemaVersion === schemaVersion)) return;
 
     try {
       await connectToDatabase();
@@ -47,8 +47,8 @@ export class CapacityGapService {
         }
         return;
       }
-    } catch (_) {
-      // Offline fallback
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
     }
 
     // Fallback: đọc trực tiếp file JSON hạt giống
@@ -57,7 +57,7 @@ export class CapacityGapService {
       if (fs.existsSync(filePath)) {
         const raw = fs.readFileSync(filePath, "utf-8");
         const list: BenchmarkLookupItem[] = JSON.parse(raw);
-        for (const item of list) {
+        for (const item of list.filter(row => row.schemaVersion === schemaVersion)) {
           const key = `${item.schemaVersion}_${item.workgroupId}_${item.roleId}`;
           this.benchmarkCache.set(key, item);
         }
