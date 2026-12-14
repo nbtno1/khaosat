@@ -9,9 +9,9 @@
     "demo:start": "node scripts/admin-demo.cjs start",
     "demo:seed": "node scripts/admin-demo.cjs seed",
     "test:admin-demo": "tsx tests/services/admin-demo.test.ts",
-    "build": "next build",
+    "build": "next build && node scripts/build-report.cjs",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint src --ext .ts,.tsx --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test:validations": "tsx tests/validations/survey.schema.test.ts",
     "test:api": "tsx tests/api/public-survey.test.ts",
@@ -27,16 +27,19 @@
     "test:proposals": "tsx tests/services/training-proposal.test.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:import-communes": "tsx scripts/import-communes.ts",
-    "db:import-dvhc": "tsx scripts/import-dvhc.ts"
+    "db:import-dvhc": "tsx scripts/import-dvhc.ts",
+    "test:operations": "tsx tests/api/operations.test.ts",
+    "db:backup": "node scripts/snapshot.cjs backup",
+    "db:restore": "node scripts/snapshot.cjs restore"
   },
   "dependencies": {
-    "@hookform/resolvers": "^3.9.1",
-    "adm-zip": "^0.5.16",
+    "@hookform/resolvers": "^5.2.2",
+    "adm-zip": "0.6.1",
     "bcryptjs": "^2.4.3",
     "clsx": "^2.1.1",
     "exceljs": "^4.4.0",
     "lucide-react": "^0.468.0",
-    "mongoose": "^8.8.4",
+    "mongoose": "^9.13.4",
     "next": "^15.0.3",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
@@ -44,7 +47,8 @@
     "react-hook-form": "^7.53.2",
     "recharts": "^2.13.3",
     "tailwind-merge": "^2.5.5",
-    "zod": "^3.23.8"
+    "zod": "4.6.7",
+    "@fontsource/be-vietnam-pro": "5.3.1"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.7",
@@ -59,6 +63,20 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.16",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "esbuild": "0.28.2"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "8.5.33"
+    },
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "11.1.1",
+      "archiver": "7.0.1"
+    },
+    "archiver-utils": {
+      "glob": "14.0.6"
+    }
   }
 }

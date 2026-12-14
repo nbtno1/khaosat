@@ -19,7 +19,7 @@ export interface ITrainingProposal extends Document {
   title: string;
   proposalDate: Date;
   status: "DRAFT" | "SUBMITTED" | "APPROVED" | "PUBLISHED";
-  
+
   // 12 Mục tiêu chí chuẩn theo Thuyết minh Phần V Mục 3
   item1_meta: {
     provinceName: string;
@@ -27,11 +27,12 @@ export interface ITrainingProposal extends Document {
     schemaVersion: string;
   };
   item2_dataBasis: {
-    totalRespondents: number;
-    totalCommunes: number;
-    validCount: number;
-    excludedCount: number;
-    outOfScopeCount: number;
+    totalRespondents: number | null;
+    totalCommunes: number | null;
+    validCount: number | null;
+    excludedCount: number | null;
+    outOfScopeCount: number | null;
+    capturedAt?: Date;
   };
   item3_proposedTopics: IProposedTopic[];
   item4_selectionReasons: string;
@@ -47,8 +48,11 @@ export interface ITrainingProposal extends Document {
     createdByTitle: string;
     approvedByName?: string;
     approvedByTitle?: string;
+    approvedByUserId?: string;
+    approvedByRole?: "TECHNICAL_ADMIN" | "SCHOOL_VIEWER";
     approvedAt?: Date;
   };
+  approvalHistory?: Array<{ userId?: string; name: string; role?: string; approvedAt: Date }>;
 
   createdAt: Date;
   updatedAt: Date;
@@ -93,6 +97,7 @@ const TrainingProposalSchema = new Schema<ITrainingProposal>(
       validCount: { type: Number, default: 0 },
       excludedCount: { type: Number, default: 0 },
       outOfScopeCount: { type: Number, default: 0 },
+      capturedAt: Date,
     },
     item3_proposedTopics: [ProposedTopicSchema],
     item4_selectionReasons: { type: String, default: "" },
@@ -111,9 +116,12 @@ const TrainingProposalSchema = new Schema<ITrainingProposal>(
       createdByName: { type: String, required: true },
       createdByTitle: { type: String, default: "Đại diện Khoa Chuyên môn" },
       approvedByName: { type: String },
-      approvedByTitle: { type: String, default: "Lãnh đạo Trường ĐT&BD nghiệp vụ kiểm toán" },
+      approvedByTitle: { type: String },
+      approvedByUserId: String,
+      approvedByRole: { type: String, enum: ["TECHNICAL_ADMIN", "SCHOOL_VIEWER"] },
       approvedAt: { type: Date },
     },
+    approvalHistory: [{ _id: false, userId: String, name: String, role: String, approvedAt: Date }],
   },
   {
     timestamps: true,

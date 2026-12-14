@@ -104,3 +104,5 @@ body {
 }
 
 label:has(input:focus-visible) { outline: 3px solid #1d63b8; outline-offset: 3px; }
+
+:root { --font-be-vietnam: "Be Vietnam Pro", Arial, sans-serif; }

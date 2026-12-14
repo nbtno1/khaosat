@@ -18,6 +18,6 @@ export async function validateSession(request:NextRequest):Promise<AccessResult>
 export async function authorizeAdmin(request:NextRequest,resource:AdminResource,method=request.method):Promise<AccessResult>{
  const result=await validateSession(request);if(!result.ok)return result;
  if(!canAccessAdmin(result.session.role,resource,method)){if(resource==="logs")await logActionFromRequest(request,{action:"UNAUTHORIZED_LOG_ACCESS",module:"AUTH",description:"Truy cập nhật ký ngoài quyền được cấp",targetResource:"AuditLog",status:"WARNING"});return reject(403,"Tài khoản không có quyền thực hiện thao tác này.");}
- if(method!=="GET"){const origin=request.headers.get("origin");if(origin&&!isSameRequestOrigin(origin,request.headers.get("host"),request.nextUrl.protocol))return reject(403,"Nguồn yêu cầu không hợp lệ.");}
+ if(method!=="GET"){const origin=request.headers.get("origin");if(origin&&!isSameRequestOrigin(origin,request.headers.get("x-forwarded-host")||request.headers.get("host"),request.nextUrl.protocol,request.headers.get("x-forwarded-proto")))return reject(403,"Nguồn yêu cầu không hợp lệ.");}
  return result;
 }

@@ -6,9 +6,9 @@ Báo cáo trạng thái dự án thời gian thực theo phương pháp Spec-Dri
 
 ## 1. TỔNG QUAN TIẾN ĐỘ THEO YÊU CẦU
 
-- **Giai đoạn hiện tại:** Giai đoạn 3 — Triển khai Mã nguồn Ứng dụng theo Đặc tả Kỹ thuật (Đã hoàn thành 100% Roadmap phát triển, nghiệm thu toàn bộ 23 test cases và các phân hệ nâng cao).
-- **Milestone hiện tại:** TOÀN BỘ CÁC HẠNG MỤC ĐÃ HOÀN THÀNH 100% (READY FOR PRODUCTION GO-LIVE).
-- **Task đang thực hiện:** Bàn giao sản phẩm & báo cáo tổng kết.
+- **Giai đoạn hiện tại** · Chuẩn bị triển khai trên worktree admin-three-groups-demo, Spec 27.
+- **Milestone hiện tại** · Nghiệm thu cục bộ bước 2. Cần thử tải và kiểm tra trên hạ tầng Cục trước khi vận hành.
+- **Công việc tiếp theo** · Kiểm thử tải sau khi thống nhất kịch bản. Xem kết quả TASK-035 ở cuối báo cáo.
 - **Công việc đã hoàn thành và được xác minh:**
   - **Milestone 1 HOÀN THÀNH 100% (3/3 tasks):** Khởi tạo Next.js 15, React 19, TypeScript strict mode, Tailwind CSS; 8 Mongoose models; Bộ seed data v3.3 chuẩn (16 nhóm việc, 87 chuyên đề, 64 benchmark, 40 vị trí, 34 tỉnh, pilot communes).
   - **Milestone 2 HOÀN THÀNH 100% (3/3 tasks - Cốt lõi MVP):** Bộ Zod schemas, hàm băm 4 điểm nghiệp vụ `computeBusinessHash`, 4 Public API Routes, Giao diện Cổng Khảo sát 4 Bước hoàn chỉnh chuẩn di động tại `/khao-sat/[token]`.
@@ -124,3 +124,46 @@ Bằng chứng: [UI-MERGE-2026-11-19](reviews/UI-MERGE-2026-11-19.md). Hình th�
 - Demo cổng 3001 hiển thị một báo cáo tổng hợp cho Cục, Trường và Đơn vị. Kiểm tra ba tài khoản cho cùng số liệu ở Bắc Ninh, có số đếm 1–4. Kiểm tra 403 ngoài địa bàn và ngoài quyền xuất đạt.
 - File giới thiệu, ảnh và chú giải đồng bộ với demo. Prompt Antigravity có tên đầu ra và cấu trúc file bàn giao. 96 kiểm tra trình duyệt/API/tệp đạt, 0 lỗi JavaScript.
 - Ngoại lệ hiển thị số đếm nhỏ chỉ có hiệu lực với cấu hình dữ liệu minh họa được nhận diện bởi launcher.
+
+## TASK-033 — Các mục đã duyệt sau rà soát demo
+
+- Vị trí chuẩn chỉ hiện nhóm gợi ý, vị trí khác có đủ 16 nhóm. Máy chủ kiểm tra dữ liệu theo link và bộ phiếu rồi lưu câu trả lời gốc và dấu cấu hình.
+- Trường chỉ tạo tài khoản Đơn vị theo tỉnh được giao. Trường hoặc Cục duyệt một lần để Đơn vị cùng địa bàn xem và tải đề xuất.
+- Trường và Đơn vị nhận báo cáo đã bảo vệ cả trên demo. Cục xuất căn cứ phiếu và lưu kỳ báo cáo B1–B6 để tải lại.
+- Seed đã chạy lặp trên MongoDB thử nghiệm với 34 tỉnh, 3.321 xã, 34 liên kết, một đợt nháp và một tài khoản Cục. Build production trên máy local, kiểm tra cấu hình Compose và kiểm thử tự động đã chạy. Audit production còn 5 mức cao và 7 mức trung bình, 0 critical.
+- [DEPLOY.md](../DEPLOY.md) mô tả các bước dùng khi có máy chủ và URL HTTPS. Docker Engine chưa chạy trên máy kiểm thử.
+
+## TASK-034 — Sau nghiệm thu ba vai trò
+
+- UI-01 đã kiểm tra bằng cùng gói dựng ở hai môi trường runtime. Demo điền nhanh Cục, Trường và Bắc Ninh. Production chỉ có form và không nhận dữ liệu điền nhanh. Lỗi đăng nhập nhận focus, trạng thái phiên hết hạn có thông báo riêng.
+- Luồng Trường lấy số liệu đã công bố khi sinh đề xuất, có mốc dữ liệu và tên trên Word. Bản xem thử theo tỉnh mở được và thao tác thử gửi không ghi phiếu.
+- Lịch tương lai trong quản trị hiện “Chưa mở”. Màn khảo sát công khai cũng báo thời điểm sẽ mở theo giờ Việt Nam. QR được dựng cùng địa chỉ công bố của liên kết.
+- B3 trên khung 320 × 568 px có 276 px vùng đọc, tăng từ mức 116 px ở lần nghiệm thu trước. Nút xuất báo cáo có thể mở qua bộ lọc.
+- So sánh luồng, tệp và kết quả build tại thư mục `output/sau-chot-demo-20261213` bên ngoài worktree. Test dữ liệu minh họa riêng, giữ nguyên dữ liệu vận hành.
+- Build production, typecheck và 15 bộ kiểm thử đạt. Hai lượt gửi đồng thời với cùng khóa nhận cùng mã phiếu và chỉ lưu một lần. Đối chiếu trình duyệt có 12 ca luồng ba vai trò, 12 kiểm tra đăng nhập và B3, một ca lịch hiệu lực và năm kiểm tra màn quản trị. Lint có 11 cảnh báo.
+- Bản đề xuất Bắc Ninh ghi đúng 84 phiếu hợp lệ, Word mang tên đã biên tập, QR trùng URL công bố và hai lượt tải cùng mã kỳ báo cáo trùng từng byte. Excel Cục chứa hai phiếu vừa nộp và Excel công bố giữ các ô đã ẩn.
+
+## TASK-035 — Chuẩn bị vận hành và thư tự động
+
+- Hoàn tất trên demo ngày 13/12/2026. D03–D07 theo Spec 27. Giữ đăng nhập nhanh cho Cục, Trường, Bắc Ninh trên demo. Production không cung cấp các lựa chọn này. Hướng dẫn tại docs/CAU-HINH-EMAIL.md và DEPLOY.md.
+- Cài mới theo lockfile thành công với npm ci --ignore-scripts. Audit production 0 cảnh báo. Còn thông báo npm về một số gói cũ. Lint với ngưỡng 0, TypeScript, build và Docker Compose config đạt. Đã chạy đủ 16 bộ kiểm thử, chạy lại 6 bộ liên quan sau sửa khởi động MongoDB. Ghi nhận lỗi khởi tạo chỉ mục trước kết nối trên lần chạy browser đầu. Đã bật chờ kết nối và thử lại bản standalone.
+- Trình duyệt đạt 12/12 luồng và 12 kiểm tra UI. Máy chủ SMTP giả nhận thư thử, kích hoạt và đặt lại qua STARTTLS. 84 phiếu hợp lệ, bảo vệ 59 ô, Excel gốc đủ hai mã vừa nộp. Tiêu đề Word, URL QR và hai tệp cùng kỳ khớp.
+- Đã phục hồi 15 tập dữ liệu gồm 155 phiếu và GridFS vào MongoDB thử riêng. Bản ghi BSON và tên chỉ mục trùng nguồn. Từ chối đích đã có dữ liệu. Mô phỏng ngắt DB trả 503 với mã sự cố, liveness 200.
+- Bằng chứng tại ../../buoc2-20261213/BAO-CAO-BUOC-2.html. Chưa bật lịch trên máy chủ thật, chưa gửi email ra ngoài, chưa chạy Docker Engine, proxy HTTPS hay thử tải. Cần kiểm tra cơ chế xác thực SMTP và hạn mức của Cục trước khi vận hành.
+
+
+## H01–H08 • 13/12/2026
+
+Bản dựng standalone tại máy thử. Xem ../../DOCS-KHAOSAT/index.html và 05-tai-moi/ket-qua.html để tra số liệu, giới hạn và cấu hình thí điểm. Mức gửi dồn 100–1.000 chưa đạt 500 ms.
+
+## 13/12/2026 • Hàng chờ email
+
+Đã xác minh 36 thư qua SMTP TLS cục bộ, 936 phiếu và phân loại lỗi. Xem ../../DOCS-KHAOSAT/09-email/ket-qua.html.
+
+## 13/12/2026 • Windows Server
+
+Đã kiểm tra đóng gói demo bằng PowerShell 5.1, XML, Node và -WhatIf. Hồ sơ tại ../../DOCS-KHAOSAT/10-windows/index.html.
+
+## 13/12/2026 • Chốt A01–C03
+
+DB thử mới nạp hai lần. Kiểm tra tạo nháp, lịch, chọn tỉnh, ZIP, gửi lại và tra cứu kỳ 101. Không sửa DB cũ.

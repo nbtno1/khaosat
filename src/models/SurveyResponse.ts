@@ -78,6 +78,10 @@ export interface ISurveyResponse extends Document {
   campaignId: Types.ObjectId;
   linkId: Types.ObjectId;
   schemaVersion: string;
+  configurationHash?: string;
+  submissionId?: string;
+  submissionHash?: string;
+  originalSubmission?: Omit<import("@/lib/validations/survey.schema").SurveySubmissionInput, "token">;
   part1: IPart1Info;
   part2: IPart2Info;
   part3: IPart3GroupEvaluation[];
@@ -190,6 +194,10 @@ const SurveyResponseSchema = new Schema<ISurveyResponse>(
     campaignId: { type: Schema.Types.ObjectId, ref: "Campaign", required: true },
     linkId: { type: Schema.Types.ObjectId, ref: "SurveyLink", required: true },
     schemaVersion: { type: String, required: true, default: "3.3" },
+    configurationHash: { type: String, immutable: true },
+    submissionHash: { type: String, immutable: true },
+    submissionId: { type: String, immutable: true },
+    originalSubmission: { type: Schema.Types.Mixed, immutable: true },
     part1: { type: Part1InfoSchema, required: true },
     part2: { type: Part2InfoSchema, required: true },
     part3: { type: [Part3GroupEvaluationSchema], default: [] },
@@ -219,6 +227,9 @@ SurveyResponseSchema.index({ campaignId: 1, "part1.provinceCode": 1, reviewStatu
 SurveyResponseSchema.index({ campaignId: 1, schemaVersion: 1, reviewStatus: 1 });
 SurveyResponseSchema.index({ businessHash: 1, campaignId: 1 });
 SurveyResponseSchema.index({ linkId: 1 });
+SurveyResponseSchema.index({ linkId: 1, submissionId: 1 }, {
+  unique: true, partialFilterExpression: { submissionId: { $type: "string" } },
+});
 SurveyResponseSchema.index({ submittedAt: 1 });
 
 export const SurveyResponse: Model<ISurveyResponse> =

@@ -1,40 +1,17 @@
 import { NextResponse } from "next/server";
-import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db";
+import { incident } from "@/lib/operations";
 
+export const dynamic = "force-dynamic";
 export async function GET() {
-  const startTime = Date.now();
-  let dbStatus = "DISCONNECTED";
-
+  const headers = { "Cache-Control": "no-store" };
   try {
-    await connectToDatabase();
-    if (mongoose.connection.readyState === 1) {
-      dbStatus = "CONNECTED";
-    } else if (mongoose.connection.readyState === 2) {
-      dbStatus = "CONNECTING";
-    }
-  } catch (err: any) {
-    dbStatus = "ERROR: " + err?.message;
+    const db = (await connectToDatabase()).connection.db;
+    if (!db) throw new Error();
+    await db.command({ ping: 1 }, { timeoutMS: 2000 });
+    return NextResponse.json({ status: "HEALTHY", release: process.env.KHAOSAT_RELEASE_ID || undefined }, { headers });
+  } catch {
+    const id = incident("db.unavailable");
+    return NextResponse.json({ status: "DEGRADED", id }, { status: 503, headers });
   }
-
-  const responseTimeMs = Date.now() - startTime;
-
-  return NextResponse.json({
-    status: dbStatus === "CONNECTED" ? "HEALTHY" : "DEGRADED",
-    appName: "khaosat",
-    version: "1.0.0",
-    schemaVersion: "3.3",
-    timestamp: new Date().toISOString(),
-    uptimeSeconds: Math.floor(process.uptime()),
-    database: {
-      status: dbStatus,
-      readyState: mongoose.connection.readyState,
-    },
-    system: {
-      nodeVersion: process.version,
-      platform: process.platform,
-      memoryUsageMB: Math.round(process.memoryUsage().rss / 1024 / 1024),
-      responseTimeMs,
-    },
-  });
 }

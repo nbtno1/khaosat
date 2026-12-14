@@ -22,15 +22,20 @@ try {
   if (error.code !== "EEXIST") throw error;
 }
 
+if (mode === "start") require("./build-report.cjs");
 const productionBuild = mode === "build" || mode === "start";
+const mailKeyFile = secretFile + ".smtp";
+if (!fs.existsSync(mailKeyFile)) fs.writeFileSync(mailKeyFile, require("node:crypto").randomBytes(32).toString("hex"), { mode: 0o600 });
 const env = {
   ...process.env,
+  SMTP_USER: "", SMTP_PASS: "", SMTP_ENCRYPTION_KEY: fs.readFileSync(mailKeyFile, "utf8"),
   NODE_ENV: productionBuild ? "production" : "development",
   ADMIN_DEMO_LOCAL: "true",
   MONGODB_URI: "mongodb://127.0.0.1:27017/khaosat_admin_demo_20261123",
   AUTH_SECRET: fs.readFileSync(secretFile, "utf8"),
   AUTH_COOKIE_NAME: "khaosat_admin_demo_session",
   NEXT_PUBLIC_DEMO_MODE: "true",
+  APP_PUBLIC_URL: "http://localhost:3001",
   NEXT_PUBLIC_APP_URL: "http://localhost:3001",
 };
 if (mode === "build") {

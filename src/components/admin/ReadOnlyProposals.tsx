@@ -3,31 +3,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Search } from "lucide-react";
-import type { ITrainingProposal } from "@/models/TrainingProposal";
+import type { PublishedProposal } from "@/lib/published-proposal";
 import { inputClass, RefreshButton, ReportStatus, useReadOnlyData, WorkspaceHeading } from "./RoleWorkspace";
 
 const formatDate = (date: string | Date | undefined) => date ? new Date(date).toLocaleDateString("vi-VN") : "—";
 const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
 
-function proposalSections(p: ITrainingProposal): Array<[string, string]> {
-  const basis = p.item2_dataBasis;
+function proposalSections(p: PublishedProposal): Array<[string, string]> {
   const approval = p.item12_approval;
   return [
     ["Thông tin bản đề xuất", [p.provinceName, p.campaignCode, "Bộ phiếu " + p.schemaVersion, formatDate(p.proposalDate)].join(" · ")],
-    ["Cơ sở dữ liệu", ["Tiếp nhận " + basis.totalRespondents, "Hợp lệ " + basis.validCount, "Loại trừ " + basis.excludedCount,
-      "Ngoài phạm vi " + basis.outOfScopeCount, "Xã có phiếu " + basis.totalCommunes].join(" · ")],
     ["Chuyên đề đề xuất", p.item3_proposedTopics.map(topic => [
       topic.workgroupTitle + " · " + topic.topicTitle,
-      "Đối tượng " + topic.targetAudience, "Lý do " + topic.reason, "Khoảng thiếu hụt " + topic.gapSummary,
+      "Đối tượng " + topic.targetAudience,
       "Thời lượng " + topic.suggestedDuration,
     ].join(" — ")).join("\n\n")],
-    ["Lý do lựa chọn", p.item4_selectionReasons],
-    ["Phân tích khoảng thiếu hụt", p.item5_capacityGapAnalysis],
     ["Hình thức tổ chức", p.item6_suggestedFormats.join(", ")],
     ["Thời điểm và thời lượng", p.item7_timingAndDuration],
-    ["Người chưa có dịp thực hiện", p.item8_noChanceModule],
-    ["Bảo vệ nhóm nhỏ", p.item9_smallGroupStrategy],
-    ["Kiến nghị ngoài đào tạo", p.item10_institutionalRecommendations],
     ["Giới hạn sử dụng kết quả", p.item11_legalDisclaimer],
     ["Phê duyệt", [approval.createdByName, approval.createdByTitle, "Người duyệt " + (approval.approvedByName || "—"),
       approval.approvedByTitle, formatDate(approval.approvedAt)].filter(Boolean).join(" · ")],
@@ -35,7 +27,7 @@ function proposalSections(p: ITrainingProposal): Array<[string, string]> {
 }
 
 export function ReadOnlyProposals() {
-  const { data, loading, error, reload } = useReadOnlyData<ITrainingProposal[]>("/api/admin/training-proposals");
+  const { data, loading, error, reload } = useReadOnlyData<PublishedProposal[]>("/api/admin/training-proposals");
   const [selected, setSelected] = useState("");
   const [search, setSearch] = useState("");
   const title = useRef<HTMLHeadingElement>(null);
@@ -54,8 +46,10 @@ export function ReadOnlyProposals() {
 
   return <div ref={workspace} className="min-h-0 flex-1 overflow-y-auto">
     <div className="mx-auto max-w-[1440px] space-y-4 px-4 py-4 sm:px-8 sm:py-5">
-      <WorkspaceHeading title="Đề xuất đào tạo" description={active ? "Tài liệu đã duyệt · Chỉ xem" : "Tra cứu đề xuất đã duyệt theo tên, địa bàn hoặc mã đợt."}
-        actions={!active && <RefreshButton refresh={reload} loading={loading} label="Làm mới đề xuất" />} />
+      <WorkspaceHeading title="Đề xuất đào tạo" description={active ? "Tài liệu đã duyệt" : "Tra cứu đề xuất đã duyệt theo tên, địa bàn hoặc mã đợt."}
+        actions={active
+          ? <a className={inputClass} href={`/api/admin/training-proposals/${active._id}/docx`}>Tải Word</a>
+          : <RefreshButton refresh={reload} loading={loading} label="Làm mới đề xuất" />} />
       <ReportStatus loading={loading && !data} error={error} refresh={reload} />
       {active ? <>
         <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-white px-3 font-semibold text-[#12457a]"
@@ -66,7 +60,7 @@ export function ReadOnlyProposals() {
           <h2 ref={title} tabIndex={-1} className="text-xl sm:text-2xl font-bold">{active.title}</h2>
           <div className="mt-4 grid items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
             <details open className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <summary className="cursor-pointer font-bold">Mục lục 12 phần</summary>
+              <summary className="cursor-pointer font-bold">Mục lục</summary>
               <ol className="mt-2 space-y-1">{sections.map(([label], index) => <li key={label}>
                 <a href={"#de-xuat-" + (index + 1)} className="block py-1 text-[#12457a] hover:underline">{index + 1}. {label}</a>
               </li>)}</ol>

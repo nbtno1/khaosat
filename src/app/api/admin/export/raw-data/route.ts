@@ -3,7 +3,6 @@ import { Types } from "mongoose";
 import { Campaign } from "@/models/Campaign";
 import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/db";
 import { SurveyResponse } from "@/models/SurveyResponse";
 import { ExcelExportService } from "@/services/excel-export.service";
@@ -14,22 +13,10 @@ export async function GET(req: NextRequest) {
   if (!access.ok) return access.response;
 
   try {
-    const session = getSessionFromRequest(req);
-    if (!session) {
-      return NextResponse.json(
-        { success: false, error: "Yêu cầu đăng nhập." },
-        { status: 401 }
-      );
-    }
+    const session = access.session;
 
-    // Kiểm tra phân quyền: Đầu mối địa phương tuyệt đối cấm truy cập dữ liệu gốc (Spec 05 UC-15 & BR-16)
-    if (
-      session.role !== "TECHNICAL_ADMIN" &&
-      session.role !== "SYSTEM_ADMIN" &&
-      session.role !== "CONTENT_ADMIN" &&
-      session.role !== "REVIEWER"
-    ) {
-      // Ghi log cảnh báo an ninh truy cập trái phép
+    // Chỉ duy nhất Cục CNTT được phép trích xuất tệp dữ liệu gốc (Raw Data)
+    if (session.role !== "TECHNICAL_ADMIN") {
       await logActionFromRequest(req, {
         action: "UNAUTHORIZED_RAW_DATA_ACCESS",
         module: "ANALYTICS",
@@ -50,10 +37,20 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const provinceCode = searchParams.get("provinceCode");
-    const campaignId = z.string().regex(/^[a-f\d]{24}$/i).optional().safeParse(searchParams.get("campaignId") || undefined);
-    if (!campaignId.success) return NextResponse.json({ success: false, error: "Mã đợt khảo sát không hợp lệ." }, { status: 400 });
-    const campaign = campaignId.data ? await Campaign.findById(campaignId.data).select("title").lean() : null;
-    if (campaignId.data && !campaign) return NextResponse.json({ success: false, error: "Không tìm thấy đợt khảo sát." }, { status: 404 });
+    const campaignId = z
+      .string()
+      .regex(/^[a-f\d]{24}$/i)
+      .optional()
+      .safeParse(searchParams.get("campaignId") || undefined);
+    if (!campaignId.success) {
+      return NextResponse.json({ success: false, error: "Mã đợt khảo sát không hợp lệ." }, { status: 400 });
+    }
+    const campaign = campaignId.data
+      ? await Campaign.findById(campaignId.data).select("title").lean()
+      : null;
+    if (campaignId.data && !campaign) {
+      return NextResponse.json({ success: false, error: "Không tìm thấy đợt khảo sát." }, { status: 404 });
+    }
 
     const query: { campaignId?: Types.ObjectId; "part1.provinceCode"?: string } = {};
     if (campaignId.data) query.campaignId = new Types.ObjectId(campaignId.data);
@@ -61,16 +58,13 @@ export async function GET(req: NextRequest) {
       query["part1.provinceCode"] = provinceCode;
     }
 
-    const responses = await SurveyResponse.find(query)
-      .sort({ createdAt: -1 })
-      .lean();
+    const responses = await SurveyResponse.find(query).sort({ createdAt: -1 }).lean();
 
     const buffer = await ExcelExportService.generateRawDataWorkbookBuffer(responses, {
-      provinceName: provinceCode && provinceCode !== "ALL" ? `Tỉnh mã ${provinceCode}` : "Toàn quốc",
+      provinceName: provinceCode && provinceCode !== "ALL" ? `Địa bàn mã ${provinceCode}` : "Toàn quốc",
       campaignTitle: campaign?.title ?? "Các đợt khảo sát",
     });
 
-    // Ghi log kiểm toán thao tác xuất dữ liệu thô
     await logActionFromRequest(req, {
       action: "EXPORT_RAW_DATA",
       module: "ANALYTICS",
@@ -82,14 +76,15 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const filename = `${process.env.NEXT_PUBLIC_DEMO_MODE==="true"?"DEMO_":""}Du_Lieu_Goc_Khao_Sat_${provinceCode || "ToanQuoc"}_${new Date().toISOString().split("T")[0]}.xlsx`;
+    const filename = `${process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? "DEMO_" : ""
+      }Du_Lieu_Goc_Khao_Sat_${provinceCode || "ToanQuoc"}_${new Date().toISOString().split("T")[0]}.xlsx`;
 
     return new NextResponse(buffer as any, {
       status: 200,
       headers: {
-        "Content-Type":
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
       },
     });
   } catch (error: any) {

@@ -4,6 +4,17 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { AdministrativeUnitsService } from "@/services/administrative-units.service";
 import { logActionFromRequest } from "@/lib/audit-logger";
 
+export async function GET(request: NextRequest) {
+  const access = await authorizeAdmin(request, "catalog", "POST");
+  if (!access.ok) return access.response;
+  try {
+    return NextResponse.json({ success: true, data: await AdministrativeUnitsService.previewSync() },
+      { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ success: false, error: "Chưa thể xem trước thay đổi danh mục." }, { status: 503 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   const access = await authorizeAdmin(request, "catalog", "POST");
   if (!access.ok) return access.response;

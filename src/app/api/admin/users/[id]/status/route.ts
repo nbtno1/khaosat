@@ -1,6 +1,5 @@
 import { authorizeAdmin } from "@/lib/admin-access";
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/auth";
 import { UserAdminService } from "@/services/user-admin.service";
 import { logActionFromRequest } from "@/lib/audit-logger";
 
@@ -12,18 +11,13 @@ export async function PATCH(
   if (!access.ok) return access.response;
 
   try {
-    const session = getSessionFromRequest(req);
-    if (!session || (session.role !== "TECHNICAL_ADMIN" && session.role !== "SYSTEM_ADMIN")) {
-      return NextResponse.json(
-        { success: false, error: "Bạn không có quyền thay đổi trạng thái tài khoản." },
-        { status: 403 }
-      );
-    }
+    const session = access.session;
 
     const { id } = await params;
+    if (!/^[a-f0-9]{24}$/i.test(id)) return NextResponse.json({ success: false, error: "Mã tài khoản không hợp lệ." }, { status: 400 });
+
     const newStatus = await UserAdminService.toggleUserStatus(id, session.userId);
 
-    // Ghi log kiểm toán
     await logActionFromRequest(req, {
       action: newStatus ? "USER_UNLOCK" : "USER_LOCK",
       module: "USER_ADMIN",
@@ -38,9 +32,9 @@ export async function PATCH(
       message: newStatus ? "Mở khóa tài khoản thành công" : "Đã khóa tài khoản",
       data: { isActive: newStatus },
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
-      { success: false, error: error.message || "Lỗi khi đổi trạng thái tài khoản." },
+      { success: false, error: "Lỗi khi đổi trạng thái tài khoản." },
       { status: 400 }
     );
   }

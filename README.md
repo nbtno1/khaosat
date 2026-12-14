@@ -58,45 +58,34 @@ khaosat/
 # Clone hoặc pull mã nguồn mới nhất
 git pull origin main
 
-# Cài đặt toàn bộ thư viện dependencies (Node 20+)
-npm install
+# Cài dependencies theo lockfile (Node 22)
+npm ci
 ```
 
 ### Bước 2: Cấu hình biến môi trường
-Tạo file `.env` từ file mẫu `.env.example`:
+Tạo file `.env.local` từ file mẫu `.env.example`:
 - Trên Windows PowerShell:
   ```powershell
-  Copy-Item .env.example .env
+  Copy-Item .env.example .env.local
   ```
 - Trên macOS / Linux:
   ```bash
-  cp .env.example .env
+  cp .env.example .env.local
   ```
 
-Nội dung `.env` chuẩn mặc định:
-```env
-NODE_ENV=development
-PORT=3000
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-MONGODB_URI=mongodb://localhost:27017/khaosat_db
-AUTH_SECRET=secret_survey_token_random_jwt_string_minimum_32_characters_long
-AUTH_TRUST_HOST=true
-AUTH_URL=http://localhost:3000/api/auth
-RATE_LIMIT_MAX_SUBMISSIONS_PER_MINUTE=10
-DEFAULT_SCHEMA_VERSION=3.3
-```
+Điền `AUTH_SECRET` bằng một khóa ngẫu nhiên. Với cơ sở dữ liệu mới, điền ba biến `BOOTSTRAP_ADMIN_*` để tạo tài khoản Cục đầu tiên. Đặt mật khẩu từ 16 ký tự và tối đa 72 byte.
 
 ### Bước 3: Nạp dữ liệu hạt giống (Seed Database)
 Đảm bảo MongoDB daemon đang chạy, sau đó chạy:
 ```bash
-npm run db:seed
+node --env-file=.env.local --import tsx scripts/seed.ts
 ```
 Lệnh trên sẽ tự động nạp:
 - Schema cấu hình câu hỏi chuẩn v3.3 (16 nhóm việc, 87 chuyên đề, 14 câu hỏi).
 - Ma trận Benchmark chuẩn 64 mức năng lực.
 - Danh mục 40 vị trí và phân công nhóm việc gợi ý.
-- Đợt khảo sát đợt 1 và sinh mã QR cho 34 tỉnh thí điểm.
-- Khởi tạo 2 tài khoản quản trị chuẩn.
+- Danh mục 34 tỉnh và 3.321 xã, đợt khảo sát ở trạng thái nháp và liên kết QR theo tỉnh.
+- Tài khoản Cục đầu tiên từ biến môi trường. Chạy lại giữ tài khoản và các bản ghi đã chỉnh.
 
 ### Bước 4: Khởi chạy máy chủ phát triển
 ```bash
@@ -104,18 +93,13 @@ npm run dev
 ```
 Truy cập ứng dụng tại:
 - Cổng Quản trị & Đăng nhập: [http://localhost:3000/login](http://localhost:3000/login)
-- Cổng Khảo sát công khai (Ví dụ tỉnh Hà Tĩnh): [http://localhost:3000/khao-sat/LINK-PROV-42-HATINH](http://localhost:3000/khao-sat/LINK-PROV-42-HATINH)
+- Cổng Khảo sát công khai dùng đường dẫn QR lấy từ màn hình Đợt khảo sát sau khi Cục mở đợt.
 
 ---
 
-## 4. TÀI KHOẢN ĐĂNG NHẬP QUẢN TRỊ (DUAL-ADMIN RBAC)
+## 4. TÀI KHOẢN QUẢN TRỊ VÀ TRIỂN KHAI
 
-Hệ thống thiết lập 2 loại tài khoản tại trang `/login`:
-
-| Loại tài khoản | Tên đăng nhập | Mật khẩu | Phạm vi quyền hạn |
-|:---|:---|:---|:---|
-| **Cục Công nghệ thông tin** | `cntt_admin` | `Admin@123456` | `TECHNICAL_ADMIN`: Có toàn bộ quyền quản trị nghiệp vụ + **Đặc quyền duy nhất xem và kiểm tra Nhật ký Hệ thống (`/admin/audit-logs`)**. |
-| **Quản trị viên Hệ thống** | `admin` | `Admin@123456` | `SYSTEM_ADMIN`: Toàn quyền quản trị nghiệp vụ (Dashboard, Câu hỏi, ĐVHC, Đợt khảo sát, Thẩm tra nghi trùng, Báo cáo 6 bảng, Cẩm nang). Chặn xem log hệ thống. |
+Cục cấp tài khoản và địa bàn cho Trường hoặc Đơn vị. Trường chỉ tạo tài khoản Đơn vị trong địa bàn được giao. Cấu hình mẫu và lệnh chạy trên máy chủ được mô tả trong [DEPLOY.md](DEPLOY.md). Quyền xem và tải từng loại báo cáo hoặc đề xuất được mô tả trong [Spec 25](specs/25-DEMO-APPROVED-RELEASE-RULES.md).
 
 ---
 
@@ -169,3 +153,7 @@ npm run test:e2e
 - **Zero-Page-Scroll:** Mọi trang Admin (`/admin/**`) và Login (`/login`) cố định `100vh` (`window.scrollY === 0`). Dữ liệu cuộn nội bộ trong container con `overflow-y-auto`.
 - **Progressive Item Rendering (`useProgressiveItems`):** Chuyển tab giữa các danh mục lớn (114 chuyên đề, 6 bảng thống kê, 34 tỉnh) hiển thị ngay lô đầu tiên trong <16ms, không đơ trình duyệt.
 - **Zero-PII Compliance:** Tuyệt đối không thu thập Họ tên, SĐT, Email, CCCD trên toàn bộ hệ thống.
+
+## Vận hành tài khoản và email
+
+Xem [cấu hình thư gửi tự động](docs/CAU-HINH-EMAIL.md) và [hướng dẫn triển khai, theo dõi và khôi phục](DEPLOY.md). Ba lựa chọn đăng nhập nhanh chỉ hiện với DB demo cục bộ. Tài khoản mới dùng thư kích hoạt trong 24 giờ. Liên kết đặt lại mật khẩu có hạn 15 phút.

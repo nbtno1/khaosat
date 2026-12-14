@@ -1,6 +1,8 @@
 import fs from "fs";
 import path from "path";
 import { connectToDatabase } from "@/lib/db";
+import { BenchmarkMatrix } from "@/models/BenchmarkMatrix";
+import { PositionWorkgroupsMapping } from "@/models/PositionWorkgroupsMapping";
 import {
   SurveySchemaConfig,
   ISurveySchemaConfig,
@@ -196,7 +198,7 @@ export class SurveyQuestionsAdminService {
       await connectToDatabase();
       const docs = await SurveySchemaConfig.find().sort({ version: -1 }).lean();
 
-      if (docs && docs.length > 0) {
+      if (docs.length > 0 || process.env.NODE_ENV === "production") {
         return docs.map((doc: any) => {
           const workgroups = doc.workgroups || [];
           const totalTopics = workgroups.reduce(
@@ -219,7 +221,8 @@ export class SurveyQuestionsAdminService {
           };
         });
       }
-    } catch (_) {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       // In-memory or fallback
     }
 
@@ -287,10 +290,12 @@ export class SurveyQuestionsAdminService {
         }
         return doc;
       }
-    } catch (_) {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       // In-memory or fallback
     }
 
+    if (process.env.NODE_ENV === "production") return null;
     if (inMemorySchemas.has(version)) {
       const memDoc = inMemorySchemas.get(version);
       if (!memDoc.questions || memDoc.questions.length === 0) {
@@ -351,9 +356,24 @@ export class SurveyQuestionsAdminService {
 
     try {
       await connectToDatabase();
+      const [benchmarks, mappings] = await Promise.all([
+        BenchmarkMatrix.find({ schemaVersion: sourceVer }).select("-_id -createdAt -updatedAt").lean(),
+        PositionWorkgroupsMapping.find({ schemaVersion: sourceVer }).select("-_id -createdAt -updatedAt").lean(),
+      ]);
+      await Promise.all([
+        benchmarks.length && BenchmarkMatrix.bulkWrite(benchmarks.map(row => ({
+          updateOne: { filter: { schemaVersion: newVersion, workgroupId: row.workgroupId, roleId: row.roleId },
+            update: { $setOnInsert: { ...row, schemaVersion: newVersion } }, upsert: true },
+        }))),
+        mappings.length && PositionWorkgroupsMapping.bulkWrite(mappings.map(row => ({
+          updateOne: { filter: { schemaVersion: newVersion, agencyCode: row.agencyCode, positionCode: row.positionCode },
+            update: { $setOnInsert: { ...row, schemaVersion: newVersion } }, upsert: true },
+        }))),
+      ]);
       const created = await SurveySchemaConfig.create(newSchemaData);
       return created.toObject();
-    } catch (_) {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       inMemorySchemas.set(newVersion, newSchemaData);
       return newSchemaData;
     }
@@ -383,13 +403,15 @@ export class SurveyQuestionsAdminService {
     try {
       await connectToDatabase();
       const updated = await SurveySchemaConfig.findOneAndUpdate(
-        { version },
+        { version, ...(input.isApproved === false && { isApproved: { $ne: true } }) },
         { $set: updatePayload },
         { new: true }
       ).lean();
 
       if (updated) return updated;
-    } catch (_) {}
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+    }
 
     if (inMemorySchemas.has(version)) {
       const doc = inMemorySchemas.get(version);
@@ -409,16 +431,20 @@ export class SurveyQuestionsAdminService {
     delete payload._id;
     delete payload.createdAt;
     delete payload.updatedAt;
+    delete payload.version;
 
     try {
       await connectToDatabase();
       const doc = await SurveySchemaConfig.findOneAndUpdate(
-        { version },
+        { version, isApproved: { $ne: true } },
         { $set: payload },
-        { new: true, upsert: true }
+        { returnDocument: "after" }
       ).lean();
+      if (!doc) throw new Error("Bộ phiếu đã duyệt hoặc không tồn tại. Hãy nhân bản để điều chỉnh.");
       return doc;
-    } catch (_) {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      if (!inMemorySchemas.has(version)) throw error;
       const current = inMemorySchemas.get(version) || {};
       const merged = { ...current, ...payload, version };
       inMemorySchemas.set(version, merged);

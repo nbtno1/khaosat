@@ -65,9 +65,56 @@ export function publishAnalytics(input:unknown,scope:string,protect=true,include
  };
 }
 export function publishProgress(s:ProgressSummary,scope:string):SafeProgressReport{
- const demo=isIsolatedAdminDemo(),protect=!demo;
+ const demo=isIsolatedAdminDemo(),protect=true;
  const statuses=publishPartition([s.totalValid,s.totalPendingReview,s.totalExcluded],protect);
  const received=protect&&small(s.totalSubmissions)?HIDDEN:fmt(s.totalSubmissions);
- const totals=publishPartition(s.provinces.map(p=>p.totalSubmissions),protect),valid=publishPartition(s.provinces.map(p=>p.validSubmissions),protect);
- return {kind:"restricted",scope,isDemo:demo,summary:[{label:"Phiếu đã tiếp nhận",value:received},{label:"Phiếu hợp lệ",value:statuses[0]},{label:"Chờ rà soát",value:statuses[1]},{label:"Đã loại trừ",value:statuses[2]}],provinces:s.provinces.map((p,i)=>({code:p.provinceCode,name:p.provinceName,received:totals[i],valid:valid[i],completion:totals[i]===HIDDEN?HIDDEN:p.completionRate+"%"}))};
+ const surveyedCommunes=protect&&small(s.totalCommunesSurveyed)?HIDDEN:fmt(s.totalCommunesSurveyed);
+ const totals=publishPartition(s.provinces.map(p=>p.totalSubmissions),protect);
+ const valid=publishPartition(s.provinces.map(p=>p.validSubmissions),protect);
+ const communes=publishPartition(s.provinces.map(p=>p.communesSurveyed),protect);
+ const qualityVals=publishPartition([s.sampleQuality.eligible,s.sampleQuality.outOfScope,s.sampleQuality.pending,s.sampleQuality.excluded],protect);
+ const agencyVals=publishPartition(s.agencyDistribution.map(a=>a.count),protect);
+ const visibleActiveProvinces=s.provinces.filter((p,i)=>p.totalSubmissions>0&&totals[i]!==HIDDEN).length;
+ const cList=s.communeBreakdown||[];
+ const cTotals=publishPartition(cList.map(c=>c.totalSubmissions),protect);
+ const cValids=publishPartition(cList.map(c=>c.validSubmissions),protect);
+ return {
+  kind:"restricted",
+  scope,
+  isDemo:demo,
+  summary:[{label:"Phiếu đã tiếp nhận",value:received},{label:"Phiếu hợp lệ",value:statuses[0]},{label:"Chờ rà soát",value:statuses[1]},{label:"Đã loại trừ",value:statuses[2]}],
+  coverage:{activeProvinces:protect?visibleActiveProvinces:s.activeProvincesCount,totalProvinces:s.totalProvincesCount,surveyedCommunes,totalCommunes:s.totalCommunesNationwide},
+  sampleQuality:[
+   {key:"eligible",label:"Đủ điều kiện phân tích sâu (B2–B6)",count:qualityVals[0]},
+   {key:"outOfScope",label:"Hợp lệ ngoài phạm vi (Kết thúc sớm)",count:qualityVals[1]},
+   {key:"pending",label:"Đang chờ thẩm tra nghi trùng",count:qualityVals[2]},
+   {key:"excluded",label:"Đã loại trừ sau đối soát",count:qualityVals[3]},
+  ],
+  agencyDistribution:s.agencyDistribution.map((a,i)=>({code:a.code,name:a.name,count:agencyVals[i]})),
+  provinces:s.provinces.map((p,i)=>({
+   code:p.provinceCode,
+   name:p.provinceName,
+   received:totals[i],
+   valid:valid[i],
+   communesSurveyed:communes[i],
+   totalCommunes:p.totalCommunes,
+   deploymentStatus:totals[i]===HIDDEN?null:p.deploymentStatus,
+   completion:totals[i]===HIDDEN||communes[i]===HIDDEN?HIDDEN:p.communeCoverageRate+"%",
+  })),
+  unitSurveyKit:s.provinces.length===1&&s.unitSurveyKit?{
+   provinceCode:s.unitSurveyKit.provinceCode,
+   provinceName:s.unitSurveyKit.provinceName,
+   surveyUrl:s.unitSurveyKit.surveyUrl,
+   qrCodeDataUrl:s.unitSurveyKit.qrCodeDataUrl,
+   status:s.unitSurveyKit.status,
+  }:null,
+  communeBreakdown:cList.length>0?cList.map((c,i)=>({
+   code:c.communeCode,
+   name:c.name,
+   type:c.type,
+   hasSubmissions:c.totalSubmissions>0,
+   received:cTotals[i],
+   valid:cValids[i],
+  })):undefined,
+ };
 }

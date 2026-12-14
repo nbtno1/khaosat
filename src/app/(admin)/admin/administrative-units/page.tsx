@@ -92,7 +92,7 @@ export default function AdministrativeUnitsPage() {
   };
 
   // 2. Fetch Provinces
-  const fetchProvinces = async () => {
+  const fetchProvinces = React.useCallback(async () => {
     setIsProvincesLoading(true);
     try {
       const params = new URLSearchParams();
@@ -110,10 +110,10 @@ export default function AdministrativeUnitsPage() {
     } finally {
       setIsProvincesLoading(false);
     }
-  };
+  }, [provinceSearch, provinceTypeFilter, provinceStatusFilter]);
 
   // 3. Fetch Communes
-  const fetchCommunes = async () => {
+  const fetchCommunes = React.useCallback(async () => {
     setIsCommunesLoading(true);
     try {
       const params = new URLSearchParams();
@@ -136,20 +136,19 @@ export default function AdministrativeUnitsPage() {
     } finally {
       setIsCommunesLoading(false);
     }
-  };
+  }, [selectedProvinceForCommunes, communeSearch, communeTypeFilter, communeStatusFilter, communePage]);
 
   useEffect(() => {
     fetchStats();
-    fetchProvinces();
   }, []);
 
   useEffect(() => {
     fetchProvinces();
-  }, [provinceSearch, provinceTypeFilter, provinceStatusFilter]);
+  }, [fetchProvinces]);
 
   useEffect(() => {
     fetchCommunes();
-  }, [selectedProvinceForCommunes, communeSearch, communeTypeFilter, communeStatusFilter, communePage]);
+  }, [fetchCommunes]);
 
   const showToast = (text: string, type: "success" | "error" = "success") => {
     setToastMessage({ type, text });
@@ -159,11 +158,18 @@ export default function AdministrativeUnitsPage() {
   // Handlers
   const handleSyncSource = async () => {
     if (!canManage) return;
-    if (!confirm("Bạn có chắc chắn muốn đồng bộ lại danh mục gốc từ nguồn chuẩn 34 tỉnh và 3.321 xã/phường?")) {
-      return;
-    }
     setIsSyncing(true);
     try {
+      const preview = await fetch("/api/admin/administrative-units/sync", { cache: "no-store" });
+      const { data, error } = await preview.json();
+      if (!preview.ok || !data) {
+        showToast(error || "Chưa xem trước được thay đổi danh mục.", "error");
+        return;
+      }
+      const changes = `Tỉnh: thêm ${data.provinces.added}, cập nhật ${data.provinces.changed}.\n` +
+        `Xã, phường: thêm ${data.communes.added}, cập nhật ${data.communes.changed}.\n` +
+        "Trạng thái hoạt động của mục đã có được giữ lại. Tiếp tục đồng bộ?";
+      if (!window.confirm(changes)) return;
       const res = await fetch("/api/admin/administrative-units/sync", { method: "POST" });
       const json = await res.json();
       if (json.success) {
@@ -339,11 +345,6 @@ export default function AdministrativeUnitsPage() {
           <h1 className="text-[24px] sm:text-[28px] font-bold text-[#0e1c2e] tracking-[-0.03em] leading-snug">
             {canManage ? "Quản lý Danh mục Đơn vị Hành chính" : "Tra cứu Danh mục Đơn vị Hành chính"}
           </h1>
-          <p className="text-[15px] text-slate-500">
-            {canManage
-              ? "Cấu hình, tìm kiếm, hiệu chỉnh và phân loại danh mục 34 tỉnh/thành phố và 3.321 xã, phường, đặc khu theo chuẩn Cục Thống kê hiệu lực 2026."
-              : "Tra cứu danh mục 34 tỉnh/thành phố và 3.321 xã, phường, đặc khu theo chuẩn Cục Thống kê hiệu lực 2026."}
-          </p>
         </div>
 
         {/* Global Action Buttons */}
@@ -544,7 +545,7 @@ export default function AdministrativeUnitsPage() {
               </h2>
               <p className="text-[14px] text-slate-500">
                 {canManage
-                  ? "Bấm vào một tỉnh để xem toàn bộ danh sách xã/phường hoặc hiệu chỉnh chỉ tiêu"
+                  ? "Bấm vào một tỉnh để xem toàn bộ danh sách xã/phường hoặc cập nhật thông tin địa bàn"
                   : "Bấm vào một tỉnh để xem toàn bộ danh sách xã/phường thuộc địa bàn"}
               </p>
             </div>
@@ -601,7 +602,6 @@ export default function AdministrativeUnitsPage() {
                   <th className="py-3.5 px-4">Tên đầy đủ</th>
                   <th className="py-3.5 px-4 text-center">Phân loại</th>
                   <th className="py-3.5 px-4 text-center">Số Xã/Phường</th>
-                  <th className="py-3.5 px-4 text-center">Chỉ tiêu (Phiếu)</th>
                   <th className="py-3.5 px-4 text-center">Trạng thái</th>
                   <th className="py-3.5 px-4 text-right">Thao tác</th>
                 </tr>
@@ -637,9 +637,6 @@ export default function AdministrativeUnitsPage() {
                         <span>{prov.communeCount} xã</span>
                         <ChevronRight className="w-3 h-3 text-slate-400" />
                       </button>
-                    </td>
-                    <td className="py-3 px-4 text-center font-semibold text-slate-700">
-                      {prov.targetRespondents}
                     </td>
                     <td className="py-3 px-4 text-center">
                       {canManage ? <button
@@ -687,7 +684,7 @@ export default function AdministrativeUnitsPage() {
                 ))}
                 {provCount < provTotal && (
                   <tr>
-                    <td colSpan={9} className="py-2.5 text-center text-[15px] font-semibold text-slate-400 bg-slate-50/60 animate-pulse">
+                    <td colSpan={8} className="py-2.5 text-center text-[15px] font-semibold text-slate-400 bg-slate-50/60 animate-pulse">
                       Đang hiển thị {provCount} / {provTotal} tỉnh thành...
                     </td>
                   </tr>
@@ -995,20 +992,7 @@ export default function AdministrativeUnitsPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Chỉ tiêu thu thập (Phiếu)</label>
-                  <input
-                    type="number"
-                    min={10}
-                    max={10000}
-                    value={editingProvince.targetRespondents || 100}
-                    onChange={(e) =>
-                      setEditingProvince({ ...editingProvince, targetRespondents: Number(e.target.value) })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  />
-                </div>
+              <div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Vùng miền</label>
                   <Select

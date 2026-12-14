@@ -241,6 +241,7 @@ export type Part4Data = z.infer<typeof Part4Schema>;
 export const SurveySubmissionSchema = z
   .object({
     token: z.string().min(1, "Thiếu token liên kết khảo sát"),
+    submissionId: z.string().regex(/^[a-f0-9]{32}$/).optional(),
     schemaVersion: z.string().default("3.3"),
     part1: Part1Schema,
     part2: Part2Schema,

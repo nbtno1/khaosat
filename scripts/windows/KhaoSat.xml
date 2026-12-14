@@ -1,0 +1,15 @@
+<service>
+  <id>KhaoSat</id>
+  <name>KhaoSat</name>
+  <description>Survey application and mail queue</description>
+  <executable>%ProgramFiles%\nodejs\node.exe</executable>
+  <arguments>--env-file="%BASE%\app.env" "%BASE%\start.cjs"</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+  <serviceaccount><username>NT AUTHORITY\LocalService</username></serviceaccount>
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="15 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <onfailure action="none"/>
+  <logpath>%BASE%\logs</logpath>
+  <log mode="roll-by-size"><sizeThreshold>10240</sizeThreshold><keepFiles>5</keepFiles></log>
+</service>

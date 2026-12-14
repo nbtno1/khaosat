@@ -247,3 +247,37 @@
 - Nhận diện demo bằng cờ launcher và URI cơ sở dữ liệu demo cục bộ đã cấu hình. Dùng chung điều kiện với cấu hình cookie demo.
 - Xử lý quyền và địa bàn trước khi dựng báo cáo. Bản tổng hợp của Trường và Đơn vị dùng DTO hiện hành. Quyền đọc lý do loại và quyền xuất thuộc Cục, độc lập với định dạng số đếm.
 - Hợp đồng và quy tắc bảo vệ nhóm nhỏ của môi trường dữ liệu thật tiếp tục theo ADR-020.
+
+## ADR-023 — Cấp quyền theo địa bàn và lưu căn cứ công bố
+
+- [Spec 25](25-DEMO-APPROVED-RELEASE-RULES.md) thay ngoại lệ hiển thị số đếm nhỏ của ADR-022. DTO công bố dùng chung cho màn hình và Excel của Trường và Đơn vị.
+- Dữ liệu phiếu khi nhận được giữ riêng khỏi lịch sử thẩm tra. Kỳ B1–B6 lưu dưới dạng ZIP trong GridFS, có tệp Excel và danh sách mã phiếu để tải lại đúng kỳ.
+- Trường chỉ tạo tài khoản Đơn vị trong tỉnh được giao. Đề xuất cần một lần duyệt của Trường hoặc Cục. Phiên bản sửa trở lại nháp. Đề xuất cũ tự công bố cần được duyệt trước khi Đơn vị có thể đọc.
+
+## ADR-024 — Môi trường đăng nhập và cấu hình đã duyệt
+
+- Chế độ demo là quyết định tại máy chủ theo DB demo đã nhận diện. Bản dựng có thể chạy production với form đăng nhập thông thường mà không gửi dữ liệu điền nhanh.
+- Khóa thêm theo lượt gửi, tách khỏi khóa nghi trùng nghiệp vụ. Số phiếu của liên kết tính theo dữ liệu đã lưu.
+- Báo cáo đối soát theo một phiên bản bộ phiếu. Khi phạm vi có nhiều phiên bản, chọn đợt có cùng phiên bản để tránh dùng chung benchmark hoặc nhãn của bộ khác.
+- Đề xuất giữ mốc trích xuất. Chỉ số bị bảo vệ có giá trị rỗng đại diện và hiển thị nhãn rõ.
+
+## ADR-025 — Thư tài khoản, hạn mức và khôi phục
+
+Lưu trạng thái chờ và công việc gửi trên cùng User, chỉ giữ dấu băm của mã ngẫu nhiên. MongoDB cấp lượt gửi nguyên tử, bảo vệ khi nhiều tiến trình chạy. Hạn dùng tính từ khi yêu cầu. Chỉ tiêu thụ mã khi lưu thành công mật khẩu mới. Đường dẫn lấy từ APP_PUBLIC_URL. Mật khẩu SMTP trong DB dùng khóa riêng. Ưu tiên cấu hình do máy chủ cấp. Hạn mức dùng bộ đếm TTL trong DB. Backup dùng MongoDB Database Tools và AES-256-GCM với khóa riêng, khôi phục vào DB trống. Font đóng gói từ npm. ExcelJS dùng thư viện Node tại máy chủ để không đóng gói chức năng S3 tùy chọn.
+
+
+## H01–H08 • 13/12/2026
+
+Tải theo tỉnh là căn cứ đề xuất thí điểm. Tách số mã đang gửi và tổng số phiếu. Dùng bộ đếm Mongo theo liên kết và nguồn truy cập. Bộ đệm theo phiên bản tối đa 16 mục trong 30 giây ở mỗi tiến trình, bỏ kết quả trống, lỗi và không dùng cho xem thử. Khóa liên kết trước khi thu hồi gấp.
+
+## 13/12/2026 • Hàng chờ email
+
+Không chờ gửi thư trong lúc khởi động HTTP. Không ghi nội dung ngoại lệ hoặc thông tin nhận thư vào log vận hành.
+
+## 13/12/2026 • Windows Server
+
+Chọn Windows Server làm hệ điều hành triển khai chính. Đề xuất bản 2022 x64 với APP và DB riêng.
+
+## 13/12/2026 • Chốt A01–C03
+
+Dùng danh mục dự án đã đồng bộ với danh mục xã, chờ Cục xác nhận trước khi nhập thật. Cục tạo nháp sau khởi tạo, không nạp đợt mở sẵn. Giữ demo riêng. Chỉ lưu mã gửi đang chờ trong phiên trình duyệt tối đa một giờ.

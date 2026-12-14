@@ -1,4 +1,4 @@
-> NOTICE-ADMIN-3GROUPS (23/11/2026): Luồng quản trị mới theo specs/18-ADMIN-THREE-GROUPS-DEMO.md và ADR-016. Quy tắc Dual-Admin/quyền SYSTEM_ADMIN cũ ở mục 5.3 đã được thay bởi ma trận mới; không tự cấp lại quyền cũ. Demo dùng ba tài khoản local riêng, cách cấp phát đăng nhập chính thức chưa chốt.
+> NOTICE-ADMIN-3GROUPS (23/11/2026): Luồng quản trị mới theo specs/18-ADMIN-THREE-GROUPS-DEMO.md và ADR-016. Quy tắc Dual-Admin/quyền SYSTEM_ADMIN cũ ở mục 5.3 đã được thay bởi ma trận mới; không tự cấp lại quyền cũ. Demo dùng ba tài khoản local riêng, cấp tài khoản chính thức theo Spec 27.
 
 # AGENTS.md — QUY TẮC PHÁT TRIỂN DỰ ÁN KHAOSAT (SPEC-DRIVEN DEVELOPMENT)
 

@@ -150,7 +150,7 @@ export class AdministrativeUnitsService {
         Commune.countDocuments({ isActive: { $ne: false } }),
       ]);
 
-      if (totalProvinces > 0 && totalCommunes > 0) {
+      if ((totalProvinces > 0 && totalCommunes > 0) || process.env.NODE_ENV === "production") {
         const typeAgg = await Commune.aggregate([
           { $group: { _id: "$type", count: { $sum: 1 } } },
         ]);
@@ -176,8 +176,9 @@ export class AdministrativeUnitsService {
           sourceAuthority: "Cục Thống kê & Nghị quyết Ủy ban Thường vụ Quốc hội 2026",
         };
       }
-    } catch {
-      // Fallback local below
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      // Offline development
     }
 
     // Local JSON Fallback
@@ -242,7 +243,7 @@ export class AdministrativeUnitsService {
 
       const docs = await Province.find(filter).sort(sortOption).lean();
 
-      if (docs && docs.length > 0) {
+      if (docs.length > 0 || process.env.NODE_ENV === "production") {
         return docs.map((d: any) => ({
           provinceCode: d.provinceCode,
           name: d.name,
@@ -255,8 +256,9 @@ export class AdministrativeUnitsService {
           updatedAt: d.updatedAt ? new Date(d.updatedAt).toISOString() : undefined,
         }));
       }
-    } catch {
-      // Fallback
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      // Offline development
     }
 
     // Local Fallback
@@ -312,12 +314,13 @@ export class AdministrativeUnitsService {
           updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : undefined,
         };
       }
-    } catch {
-      // Local fallback
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      // Offline development
     }
 
     this.initLocalDeltas();
-    return localProvincesDelta!.get(code) || null;
+    return process.env.NODE_ENV === "production" ? null : localProvincesDelta!.get(code) || null;
   }
 
   /**
@@ -359,8 +362,9 @@ export class AdministrativeUnitsService {
           updatedAt: (updated as any).updatedAt?.toISOString(),
         };
       }
-    } catch {
-      // Local fallback
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      // Offline development
     }
 
     this.initLocalDeltas();
@@ -375,8 +379,9 @@ export class AdministrativeUnitsService {
     try {
       await connectToDatabase();
       await Province.updateOne({ provinceCode: code }, { $set: { isActive } });
-    } catch {
-      // Local fallback
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      // Offline development
     }
 
     this.initLocalDeltas();
@@ -431,7 +436,7 @@ export class AdministrativeUnitsService {
       }
 
       const total = await Commune.countDocuments(filter);
-      if (total > 0) {
+      if (total > 0 || process.env.NODE_ENV === "production") {
         const docs = await Commune.find(filter)
           .sort({ provinceCode: 1, communeCode: 1 })
           .skip(skip)
@@ -461,8 +466,9 @@ export class AdministrativeUnitsService {
           totalPages: Math.ceil(total / limit),
         };
       }
-    } catch {
-      // Local fallback
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      // Offline development
     }
 
     // Local Fallback
@@ -558,8 +564,9 @@ export class AdministrativeUnitsService {
           updatedAt: (updated as any).updatedAt?.toISOString(),
         };
       }
-    } catch {
-      // Local fallback
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      // Offline development
     }
 
     this.initLocalDeltas();
@@ -595,8 +602,9 @@ export class AdministrativeUnitsService {
         }
         return true;
       }
-    } catch {
-      // Fallback
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      // Offline development
     }
 
     this.initLocalDeltas();
@@ -620,8 +628,9 @@ export class AdministrativeUnitsService {
     try {
       await connectToDatabase();
       await Commune.updateOne({ communeCode: code }, { $set: { isActive } });
-    } catch {
-      // Fallback
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      // Offline development
     }
 
     this.initLocalDeltas();
@@ -636,6 +645,27 @@ export class AdministrativeUnitsService {
   /**
    * Đồng bộ lại danh mục gốc từ các tệp JSON vào Cơ sở dữ liệu
    */
+  static async previewSync() {
+    await connectToDatabase();
+    const [provinces, communes] = await Promise.all([Province.find().lean(), Commune.find().lean()]);
+    const summarize = <T extends object, R extends object>(source: T[], existing: R[], sourceKey: keyof T, existingKey: keyof R) => {
+      const present = new Map(existing.map(item => [String(item[existingKey]), item]));
+      let added = 0;
+      let changed = 0;
+      for (const item of source) {
+        const found = present.get(String(item[sourceKey]));
+        if (!found) added++;
+        else if (Object.entries(item).some(([key, value]) => !["isActive", "updatedAt"].includes(key) &&
+          JSON.stringify(Reflect.get(found, key)) !== JSON.stringify(value))) changed++;
+      }
+      return { added, changed };
+    };
+    return {
+      provinces: summarize(this.getSourceProvinces(), provinces, "provinceCode", "provinceCode"),
+      communes: summarize(this.getSourceCommunes(), communes, "communeCode", "communeCode"),
+    };
+  }
+
   static async syncFromSource(): Promise<{
     syncedProvinces: number;
     syncedCommunes: number;
@@ -648,10 +678,10 @@ export class AdministrativeUnitsService {
       await connectToDatabase();
 
       if (sourceProvinces.length > 0) {
-        const provOps = sourceProvinces.map((p) => ({
+        const provOps = sourceProvinces.map(({ isActive, ...p }) => ({
           updateOne: {
             filter: { provinceCode: p.provinceCode },
-            update: { $set: p },
+            update: { $set: p, $setOnInsert: { isActive } },
             upsert: true,
           },
         }));
@@ -659,17 +689,18 @@ export class AdministrativeUnitsService {
       }
 
       if (sourceCommunes.length > 0) {
-        const comOps = sourceCommunes.map((c) => ({
+        const comOps = sourceCommunes.map(({ isActive, ...c }) => ({
           updateOne: {
             filter: { communeCode: c.communeCode },
-            update: { $set: c },
+            update: { $set: c, $setOnInsert: { isActive } },
             upsert: true,
           },
         }));
         await Commune.bulkWrite(comOps as any, { ordered: false });
       }
-    } catch {
-      // If DB offline, refresh local memory
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
+      // Offline development
     }
 
     // Refresh memory cache

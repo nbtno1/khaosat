@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { Part1Data } from "@/lib/validations/survey.schema";
 import { SurveyLinkMeta } from "@/hooks/useSurveyFormState";
+import { filterActiveSurveyAgencies } from "@/lib/survey-part1-catalog";
 import { Select } from "@/components/common/Select";
 import { ArrowRight, AlertCircle, Lock } from "lucide-react";
 
@@ -11,86 +12,8 @@ interface StepGeneralInfoProps {
   setPart1: React.Dispatch<React.SetStateAction<Partial<Part1Data>>>;
   linkMeta: SurveyLinkMeta;
   onNext: () => void;
+  hasPositionMapping: boolean;
 }
-
-const AGENCIES = [
-  { code: "UBND", name: "Lãnh đạo Ủy ban nhân dân xã/phường" },
-  { code: "HDND", name: "Hội đồng nhân dân xã/phường" },
-  { code: "VP_HDND_UBND", name: "Văn phòng Hội đồng nhân dân và Ủy ban nhân dân" },
-  { code: "PHONG_KINH_TE", name: "Phòng Kinh tế (xã) / Phòng Kinh tế, Hạ tầng và Đô thị (phường)" },
-  { code: "PHONG_VAN_HOA_XA_HOI", name: "Phòng Văn hóa-Xã hội" },
-  { code: "TT_HANH_CHINH_CONG", name: "Trung tâm phục vụ hành chính công" },
-  { code: "DON_VI_SU_NGHIEP", name: "Đơn vị sự nghiệp công lập trực thuộc (trường học, trạm y tế, trung tâm…)" },
-  { code: "BAN_QLDA", name: "Ban quản lý dự án, tổ hoặc người được giao quản lý dự án" },
-  { code: "VP_DANG_UY", name: "Văn phòng Đảng ủy xã/phường" },
-  { code: "CO_QUAN_MTTQ_DOAN_THE", name: "Cơ quan Ủy ban Mặt trận Tổ quốc Việt Nam và các tổ chức chính trị-xã hội cấp xã" },
-  { code: "DON_VI_KHAC", name: "Đơn vị khác được giao dự toán từ ngân sách cấp xã" },
-];
-
-const POSITIONS_BY_AGENCY: Record<string, Array<{ code: string; name: string }>> = {
-  UBND: [
-    { code: "CHU_TICH_UBND", name: "Chủ tịch Ủy ban nhân dân" },
-    { code: "PHO_CHU_TICH_UBND", name: "Phó Chủ tịch Ủy ban nhân dân" },
-    { code: "UBND_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-  HDND: [
-    { code: "LANH_DAO_HDND", name: "Chủ tịch, Phó Chủ tịch Hội đồng nhân dân" },
-    { code: "BAN_KT_NS_HDND", name: "Trưởng, Phó Trưởng Ban Kinh tế-Ngân sách Hội đồng nhân dân" },
-    { code: "DAI_BIEU_HDND_KHAC", name: "Đại biểu Hội đồng nhân dân khác" },
-    { code: "HDND_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-  VP_HDND_UBND: [
-    { code: "LANH_DAO_VP", name: "Chánh, Phó Chánh Văn phòng" },
-    { code: "VP_CC_TAI_CHINH_KT", name: "Công chức phụ trách tài chính, kế toán của cơ quan" },
-    { code: "VP_CC_QUAN_TRI_TAI_SAN", name: "Công chức phụ trách quản trị, tài sản, mua sắm của cơ quan" },
-    { code: "VP_THU_QUY", name: "Thủ quỹ" },
-    { code: "VP_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-  PHONG_KINH_TE: [
-    { code: "LANH_DAO_PHONG_KT", name: "Trưởng phòng, Phó Trưởng phòng" },
-    { code: "KT_CC_TAI_CHINH_NS", name: "Công chức tài chính-ngân sách" },
-    { code: "KT_CC_KE_TOAN_NS", name: "Công chức kế toán ngân sách, kế toán Ủy ban nhân dân" },
-    { code: "KT_CC_TAI_SAN_MUA_SAM", name: "Công chức phụ trách tài sản công, mua sắm" },
-    { code: "KT_CC_DAU_TU_XAY_DUNG", name: "Công chức phụ trách đầu tư công, xây dựng, hạ tầng" },
-    { code: "KT_CC_DAT_DAI_TAI_NGUYEN", name: "Công chức phụ trách đất đai, tài nguyên" },
-    { code: "KT_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-  PHONG_VAN_HOA_XA_HOI: [
-    { code: "VHXH_QL_CHI_TRA_KINH_PHI", name: "Vị trí có quản lý, chi trả kinh phí (chính sách xã hội, giáo dục, y tế, văn hóa)" },
-    { code: "VHXH_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-  TT_HANH_CHINH_CONG: [
-    { code: "LANH_DAO_TTHCC", name: "Giám đốc, Phó Giám đốc Trung tâm" },
-    { code: "TTHCC_THU_PHI_LE_PHI", name: "Người thu phí, lệ phí, quản lý tài chính của Trung tâm" },
-    { code: "TTHCC_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-  DON_VI_SU_NGHIEP: [
-    { code: "DVSN_THU_TRUONG", name: "Thủ trưởng, Phó thủ trưởng đơn vị" },
-    { code: "DVSN_KE_TOAN", name: "Kế toán đơn vị" },
-    { code: "DVSN_QL_TAI_SAN", name: "Người quản lý tài sản, thiết bị, mua sắm của đơn vị" },
-    { code: "DVSN_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-  BAN_QLDA: [
-    { code: "BQLDA_TRUONG_BAN", name: "Trưởng ban, Phó Trưởng ban hoặc người được giao quản lý dự án" },
-    { code: "BQLDA_CAN_BO_KT", name: "Cán bộ kỹ thuật, giám sát, kế toán dự án" },
-    { code: "BQLDA_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-  VP_DANG_UY: [
-    { code: "VPDU_LANH_DAO", name: "Chánh, Phó Chánh Văn phòng phụ trách tài chính" },
-    { code: "VPDU_KE_TOAN", name: "Kế toán, người phụ trách tài chính, tài sản" },
-    { code: "VPDU_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-  CO_QUAN_MTTQ_DOAN_THE: [
-    { code: "MTTQ_NGUOI_DUNG_DAU", name: "Người đứng đầu, cấp phó phụ trách tài chính" },
-    { code: "MTTQ_KE_TOAN", name: "Kế toán, người phụ trách tài chính, tài sản" },
-    { code: "MTTQ_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-  DON_VI_KHAC: [
-    { code: "DVKHAC_NGUOI_DUNG_DAU", name: "Người đứng đầu, cấp phó phụ trách tài chính" },
-    { code: "DVKHAC_KE_TOAN", name: "Kế toán, người phụ trách tài chính, tài sản" },
-    { code: "DVKHAC_VI_TRI_KHAC", name: "Vị trí khác" },
-  ],
-};
 
 const CAPACITIES = [
   { id: "CAN_BO", title: "Cán bộ" },
@@ -107,15 +30,36 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
   setPart1,
   linkMeta,
   onNext,
+  hasPositionMapping,
 }) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [communeQuery, setCommuneQuery] = useState("");
+  const errorNotice = useRef<HTMLDivElement>(null);
+  const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+  const matchingCommunes = linkMeta.communes.filter(commune =>
+    commune.code === part1.communeCode || fold(commune.code + " " + commune.name).includes(fold(communeQuery.trim())));
+  useEffect(() => {
+    if (errorMsg) errorNotice.current?.focus();
+  }, [errorMsg]);
+
+  const agencies = useMemo(() => {
+    return filterActiveSurveyAgencies(linkMeta.part1Agencies);
+  }, [linkMeta.part1Agencies]);
+
+  const selectedAgency = useMemo(() => {
+    return agencies.find(
+      (a) => a.code === part1.agencyCode || a.baseAgencyCode === part1.agencyCode
+    );
+  }, [agencies, part1.agencyCode]);
+
+  const currentPositions = selectedAgency?.positions || [];
 
   const handleAgencyChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const code = e.target.value;
-    const agency = AGENCIES.find((a) => a.code === code);
+    const agency = agencies.find((a) => a.code === code || a.baseAgencyCode === code);
     setPart1((prev) => ({
       ...prev,
-      agencyCode: code,
+      agencyCode: agency?.baseAgencyCode || code,
       agencyName: agency?.name || "",
       positionCode: "",
       positionName: "",
@@ -125,8 +69,7 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
 
   const handlePositionChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const code = e.target.value;
-    const posList = POSITIONS_BY_AGENCY[part1.agencyCode || ""] || [];
-    const pos = posList.find((p) => p.code === code);
+    const pos = currentPositions.find((p) => p.code === code);
     setPart1((prev) => ({
       ...prev,
       positionCode: code,
@@ -173,6 +116,10 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
       setErrorMsg("Vui lòng chọn Vị trí việc làm hiện tại.");
       return;
     }
+    if (!hasPositionMapping) {
+      setErrorMsg("Vị trí này chưa được cấu hình nhóm việc. Vui lòng liên hệ đầu mối địa phương.");
+      return;
+    }
     if (part1.positionCode.includes("KHAC") && !part1.positionOtherText?.trim()) {
       setErrorMsg("Vui lòng ghi rõ chức danh vị trí việc làm khác của đồng chí.");
       return;
@@ -194,12 +141,10 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
     onNext();
   };
 
-  const currentPositions = POSITIONS_BY_AGENCY[part1.agencyCode || ""] || [];
-
   return (
     <div className="divide-y divide-slate-100">
       {errorMsg && (
-        <div className="mb-6 bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-xl flex items-center gap-3 text-[15.5px] font-medium">
+        <div role="alert" tabIndex={-1} ref={errorNotice} className="mb-6 bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-xl flex items-center gap-3 text-[15.5px] font-medium">
           <AlertCircle className="w-5 h-5 shrink-0 text-rose-600" />
           <span>{errorMsg}</span>
         </div>
@@ -227,6 +172,10 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
             </div>
           </div>
 
+          <div className="space-y-2">
+            <label htmlFor="survey-commune-search" className="block text-sm font-semibold text-slate-700">Tìm xã, phường theo tên hoặc mã</label>
+            <input id="survey-commune-search" type="search" value={communeQuery} onChange={event => setCommuneQuery(event.target.value)}
+              className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-base" />
           <Select
             label="Xã, phường, thị trấn"
             required
@@ -235,12 +184,14 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
             onChange={handleCommuneChange}
           >
             <option value="">Chọn xã, phường, thị trấn...</option>
-            {linkMeta.communes.map((c) => (
+            {matchingCommunes.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.name} {c.districtName ? `(${c.districtName})` : ""}
               </option>
             ))}
           </Select>
+          {matchingCommunes.length === 0 && <p role="status" className="text-sm text-slate-600">Không tìm thấy xã, phường theo từ khóa.</p>}
+          </div>
         </div>
       </section>
 
@@ -259,8 +210,8 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
             onChange={handleAgencyChange}
           >
             <option value="">Chọn cơ quan, đơn vị...</option>
-            {AGENCIES.map((a) => (
-              <option key={a.code} value={a.code}>
+            {agencies.map((a) => (
+              <option key={a.code} value={a.baseAgencyCode}>
                 {a.name}
               </option>
             ))}
@@ -287,10 +238,11 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
 
         {part1.positionCode?.includes("KHAC") && (
           <div className="mt-4">
-            <label className="block text-[15.5px] font-semibold text-slate-700 mb-2">
+            <label htmlFor="survey-position-other" className="block text-[15.5px] font-semibold text-slate-700 mb-2">
               Ghi rõ chức danh vị trí khác <span className="text-rose-600">*</span>
             </label>
             <input
+              id="survey-position-other"
               type="text"
               value={part1.positionOtherText || ""}
               onChange={(e) =>
@@ -318,18 +270,19 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
             return (
               <label
                 key={cap.id}
-                className={`flex items-center gap-3.5 min-h-[54px] px-4 py-3 rounded-[11px] text-[18px] cursor-pointer transition-all duration-150 select-none ${checked
-                    ? "bg-[#e0edfc] border-2 border-[#0f3d6e] text-[#0a2747] font-semibold shadow-xs"
-                    : "bg-white border-[1.5px] border-slate-300/90 text-[#111b27] hover:border-[#12457a]/60 hover:bg-[#f8fbfe]"
-                  }`}
+                className={`min-h-[52px] flex items-center gap-3.5 px-4 py-3 rounded-[11px] border-[1.5px] cursor-pointer transition-all select-none ${
+                  checked
+                    ? "bg-[#eef5fc] border-[#1d5ca3] text-[#0b2a4a] font-semibold shadow-2xs"
+                    : "bg-white hover:bg-[#f8fafc] border-slate-200/90 text-slate-800"
+                }`}
               >
                 <input
                   type="checkbox"
                   checked={!!checked}
                   onChange={() => toggleCapacity(cap.id)}
-                  className="w-[21px] h-[21px] accent-[#0f3d6e] rounded shrink-0 cursor-pointer"
+                  className="w-5 h-5 rounded border-slate-300 text-[#12457a] focus:ring-[#12457a] shrink-0"
                 />
-                <span>{cap.title}</span>
+                <span className="text-[17px] leading-snug">{cap.title}</span>
               </label>
             );
           })}
@@ -337,14 +290,17 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
 
         {part1.capacities?.includes("KHAC") && (
           <div className="mt-4">
+            <label className="block text-[15.5px] font-semibold text-slate-700 mb-2">
+              Ghi rõ tư cách làm việc khác <span className="text-rose-600">*</span>
+            </label>
             <input
               type="text"
               value={part1.capacityOtherText || ""}
               onChange={(e) =>
                 setPart1((prev) => ({ ...prev, capacityOtherText: e.target.value }))
               }
-              placeholder="Ghi rõ tư cách khác..."
-              className="w-full min-h-[54px] bg-white border-[1.5px] border-slate-300 focus:border-[#12457a] focus:ring-4 focus:ring-[#12457a]/12 rounded-[11px] px-4 text-[18px] text-[#0e1c2e] outline-none"
+              placeholder="Ghi rõ tư cách làm việc..."
+              className="w-full min-h-[54px] bg-[#f8fafc] hover:bg-white focus:bg-white border-[1.5px] border-slate-300 text-[#0e1c2e] rounded-[11px] px-4 text-[18px] focus:outline-none focus:border-[#12457a] focus:ring-4 focus:ring-[#12457a]/12 transition-all"
             />
           </div>
         )}
@@ -353,53 +309,53 @@ export const StepGeneralInfo: React.FC<StepGeneralInfoProps> = ({
       {/* Câu 5: Số năm kinh nghiệm */}
       <section className="py-7">
         <h3 className="text-[20px] sm:text-[21px] font-bold text-[#0e1c2e] leading-snug mb-4">
-          Câu 5. Số năm làm công việc quản lý tài chính, tài sản công <span className="text-rose-600">*</span>
+          Câu 5. Số năm làm công việc liên quan đến tài chính - ngân sách, tài sản công{" "}
+          <span className="text-rose-600">*</span>
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          {(
-            [
-              { id: "UNDER_1", title: "Dưới 1 năm" },
-              { id: "FROM_1_TO_3", title: "Từ 1 đến 3 năm" },
-              { id: "OVER_3", title: "Trên 3 năm" },
-            ] as const
-          ).map((exp) => {
-            const selected = part1.experienceYears === exp.id;
+          {[
+            { id: "UNDER_1", label: "Dưới 1 năm" },
+            { id: "FROM_1_TO_3", label: "Từ 1 đến 3 năm" },
+            { id: "OVER_3", label: "Trên 3 năm" },
+          ].map((exp) => {
+            const active = part1.experienceYears === exp.id;
             return (
               <label
                 key={exp.id}
-                className={`flex items-center justify-center min-h-[54px] px-4 py-3 rounded-[11px] text-[18px] cursor-pointer transition-all duration-150 select-none ${selected
-                    ? "bg-[#0f3d6e] border-2 border-[#0f3d6e] text-white font-semibold shadow-sm"
-                    : "bg-white border-[1.5px] border-slate-300/90 text-[#111b27] hover:border-[#12457a]/60 hover:bg-[#f8fbfe]"
-                  }`}
+                className={`min-h-[54px] flex items-center gap-3 px-4 py-3 rounded-[11px] border-[1.5px] cursor-pointer transition-all select-none ${
+                  active
+                    ? "bg-[#eef5fc] border-[#1d5ca3] text-[#0b2a4a] font-semibold shadow-2xs"
+                    : "bg-white hover:bg-[#f8fafc] border-slate-200/90 text-slate-800"
+                }`}
               >
                 <input
                   type="radio"
                   name="experienceYears"
-                  checked={selected}
+                  checked={active}
                   onChange={() =>
-                    setPart1((prev) => ({ ...prev, experienceYears: exp.id }))
+                    setPart1((prev) => ({
+                      ...prev,
+                      experienceYears: exp.id as Part1Data["experienceYears"],
+                    }))
                   }
-                  className="sr-only"
+                  className="w-5 h-5 text-[#12457a] border-slate-300 focus:ring-[#12457a]"
                 />
-                <span>{exp.title}</span>
+                <span className="text-[17px]">{exp.label}</span>
               </label>
             );
           })}
         </div>
       </section>
 
-      {/* Footer Action */}
-      <div className="pt-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <span className="text-[15.5px] text-slate-500">
-          Phiếu không yêu cầu họ tên, số điện thoại hay CCCD.
-        </span>
+      {/* Nút Tiếp tục sang Bước 2 */}
+      <div className="pt-7 flex justify-end">
         <button
           type="button"
           onClick={validateAndProceed}
-          className="h-[52px] px-7 rounded-[11px] civic-btn-primary text-[18px] font-semibold inline-flex items-center justify-center gap-2.5 cursor-pointer"
+          className="h-[54px] px-7 rounded-[12px] civic-btn-primary text-[17.5px] font-bold inline-flex items-center gap-2.5 shadow-sm cursor-pointer active:scale-[0.99] transition-all"
         >
-          <span>Tiếp tục</span>
+          <span>Tiếp tục sang Phần II</span>
           <ArrowRight className="w-5 h-5" />
         </button>
       </div>

@@ -96,6 +96,7 @@ export default function QuestionsAdminPage() {
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<"questions" | "workgroups" | "topics" | "roles" | "other">("questions");
+  const [expandedQuestionId, setExpandedQuestionId] = useState<string | null>(null);
 
   // Schema state
   const [schemaTitle, setSchemaTitle] = useState<string>("");
@@ -136,8 +137,8 @@ export default function QuestionsAdminPage() {
       const data = await res.json();
       if (data.success && Array.isArray(data.data)) {
         setVersions(data.data);
-        if (data.data.length > 0 && !selectedVersion) {
-          setSelectedVersion(data.data[0].version);
+        if (data.data.length > 0) {
+          setSelectedVersion(current => current || data.data[0].version);
         }
       }
     } catch (e) {
@@ -509,115 +510,78 @@ export default function QuestionsAdminPage() {
       )}
 
       {/* TOP BAR: HEADER & VERSION SELECTOR */}
-      <div className="shrink-0 bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 bg-blue-50 text-blue-700 rounded-lg">
-              <FolderTree className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-snug">
-                Quản trị Bộ Câu hỏi & Ngân hàng Chuyên đề
-              </h1>
-              <p className="text-[15px] text-slate-500">
-                Toàn quyền tùy biến nội dung, số lượng và cấu trúc 14 câu hỏi, nhóm việc & chuyên đề đào tạo
-              </p>
-            </div>
+      <div className="shrink-0 bg-white rounded-xl px-4 py-3 border border-slate-200/80 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="p-1.5 bg-blue-50 text-blue-700 rounded-lg">
+            <FolderTree className="w-5 h-5" />
           </div>
+          <h1 className="text-lg font-bold text-slate-900 tracking-tight">
+            Quản trị Bộ Câu hỏi &amp; Chuyên đề
+          </h1>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[12px] font-semibold border ${
+              isApproved
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                : "bg-amber-50 text-amber-800 border-amber-200"
+            }`}
+          >
+            {isApproved ? "Đã phê duyệt" : "Bản nháp"}
+          </span>
+          <span className="hidden xl:inline text-[13.5px] text-slate-500">
+            · {questions.length} câu hỏi · {workgroups.length} nhóm việc ·{" "}
+            {workgroups.reduce((acc, w) => acc + (w.learningTopics?.length || 0), 0)} chuyên đề
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Version Switcher */}
-          <div className="flex items-center gap-1.5 bg-slate-100/80 px-2.5 py-1 rounded-xl border border-slate-200">
-            <span className="text-[14px] font-semibold text-slate-500 uppercase tracking-wider">Phiên bản:</span>
+          <div className="flex items-center gap-1.5 bg-slate-100/80 px-2.5 py-1 rounded-lg border border-slate-200">
+            <span className="text-[12.5px] font-semibold text-slate-500">Phiên bản:</span>
             <select
               value={selectedVersion}
               onChange={(e) => setSelectedVersion(e.target.value)}
-              className="bg-transparent text-[15px] font-bold text-blue-900 focus:outline-hidden cursor-pointer"
+              className="bg-transparent text-[14px] font-bold text-blue-900 focus:outline-hidden cursor-pointer"
             >
               {versions.map((v) => (
                 <option key={v.version} value={v.version}>
-                  v{v.version} {v.isApproved ? "(Đã duyệt)" : "(Bản nháp)"}
+                  v{v.version} {v.isApproved ? "(Đã duyệt)" : "(Nháp)"}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Action: Clone Version */}
           <button
             onClick={() => {
               setCloneNewVersion(`3.${versions.length + 3}`);
               setCloneTitle(`Bộ phiếu khảo sát chuẩn phiên bản 3.${versions.length + 3}`);
               setIsCloneModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[15px] font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl shadow-2xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[13.5px] font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg cursor-pointer"
           >
             <Copy className="w-3.5 h-3.5 text-slate-500" />
-            Tạo bản mới (Clone)
+            Tạo bản mới
           </button>
 
-          {/* Action: Save Changes */}
           <button
             onClick={handleSaveAll}
-            disabled={isSaving}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[15px] font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-2xs transition-colors disabled:opacity-60 cursor-pointer"
+            disabled={isSaving || currentVersionMeta?.isApproved}
+            title={currentVersionMeta?.isApproved ? "Nhân bản bộ phiếu đã duyệt để điều chỉnh" : undefined}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13.5px] font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-60 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
-            {isSaving ? "Đang lưu..." : "Lưu Thay Đổi"}
+            {isSaving ? "Đang lưu..." : "Lưu thay đổi"}
           </button>
+          {currentVersionMeta?.isApproved && <span className="text-sm text-slate-600">Đã duyệt · Khóa nội dung</span>}
 
-          {/* Action: Live Survey Preview */}
           <a
-            href="/khao-sat/pilot_dot-1-2026_p20"
+            href={"/admin/questions/preview?version=" + encodeURIComponent(selectedVersion)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[15px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100/80 border border-indigo-200/80 rounded-xl transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[13.5px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100/80 border border-indigo-200/80 rounded-lg"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             Xem trước
           </a>
-        </div>
-      </div>
-
-      {/* VERSION STATUS BANNER */}
-      <div className="shrink-0 bg-gradient-to-r from-blue-900 to-indigo-900 text-white rounded-xl p-3 sm:p-3.5 shadow-2xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full text-[13.5px] font-bold uppercase tracking-wider bg-white/20 text-white border border-white/30">
-                Phiên bản v{selectedVersion}
-              </span>
-              {isApproved ? (
-                <span className="px-2 py-0.5 rounded-full text-[13.5px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Đã phê duyệt chính thức
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-full text-[13.5px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                  Bản nháp / Đang cấu hình
-                </span>
-              )}
-            </div>
-            <h2 className="text-base font-bold text-white leading-tight">{schemaTitle}</h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 text-[15px] bg-white/10 p-2 rounded-xl backdrop-blur-xs border border-white/15">
-            <div>
-              <p className="text-blue-200 text-[13.5px]">Nhóm công việc:</p>
-              <p className="text-[16px] font-extrabold text-white">{workgroups.length} nhóm</p>
-            </div>
-            <div className="w-px h-6 bg-white/20" />
-            <div>
-              <p className="text-blue-200 text-[13.5px]">Chuyên đề đào tạo:</p>
-              <p className="text-[16px] font-extrabold text-white">
-                {workgroups.reduce((acc, w) => acc + (w.learningTopics?.length || 0), 0)} chuyên đề
-              </p>
-            </div>
-            <div className="w-px h-6 bg-white/20" />
-            <div>
-              <p className="text-blue-200 text-[13.5px]">Tổng số câu hỏi:</p>
-              <p className="text-[16px] font-extrabold text-white">{questions.length} câu</p>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -686,114 +650,131 @@ export default function QuestionsAdminPage() {
 
       {/* TAB CONTENTS - CUỘN ĐỘC LẬP NỘI BỘ TRONG CONTAINER */}
       <div className="flex-1 min-h-0 overflow-y-auto pr-1">
-        {/* TAB CONTENT 1: 14 QUESTIONS */}
+        {/* TAB CONTENT 1: 14 QUESTIONS (COMPACT ACCORDION) */}
         {activeTab === "questions" && (
-        <div className="space-y-4">
-          <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-4 text-[15px] text-amber-900 flex items-start gap-3">
-            <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold">Quy chuẩn cấu trúc 14 Câu hỏi theo Bộ phiếu 3.3:</p>
-              <p className="text-amber-800 mt-0.5">
-                Bạn có thể sửa tiêu đề câu hỏi, hướng dẫn thao tác và số lượng lựa chọn tối đa. Các thay đổi này sẽ hiển thị trực tiếp cho người làm bài trên Cổng Khảo sát di động.
-              </p>
-            </div>
-          </div>
+        <div className="space-y-2.5">
+          <div className="bg-white rounded-xl border border-slate-200/90 divide-y divide-slate-100 shadow-2xs">
+            {visibleQuestions.map((q) => {
+              const isOpen = expandedQuestionId === q.id;
+              return (
+                <div key={q.id} className="transition-colors">
+                  <div
+                    onClick={() => setExpandedQuestionId(isOpen ? null : q.id)}
+                    className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50/80 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <span className="px-2 py-0.5 rounded-md text-[13px] font-bold bg-blue-50 text-blue-800 border border-blue-200 shrink-0">
+                        Câu {q.order}
+                      </span>
+                      <span className="text-[12px] font-semibold text-slate-400 uppercase shrink-0 hidden sm:inline">
+                        {q.section === "PART_I"
+                          ? "Phần I"
+                          : q.section === "PART_II"
+                          ? "Phần II"
+                          : q.section === "PART_III"
+                          ? "Phần III"
+                          : "Phần IV"}
+                      </span>
+                      <span className="font-semibold text-[14.5px] text-slate-900 truncate">
+                        {q.title}
+                      </span>
+                    </div>
 
-          <div className="grid grid-cols-1 gap-4">
-            {visibleQuestions.map((q) => (
-              <div
-                key={q.id}
-                className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-blue-200 transition-colors space-y-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="px-2.5 py-1 rounded-lg text-[15px] font-extrabold bg-blue-100 text-blue-800">
-                      Câu {q.order} ({q.id})
-                    </span>
-                    <span className="text-[15px] font-semibold text-slate-500 uppercase">
-                      {q.section === "PART_I"
-                        ? "Phần I: Thông tin chung"
-                        : q.section === "PART_II"
-                        ? "Phần II: Nhóm công việc"
-                        : q.section === "PART_III"
-                        ? "Phần III: Đánh giá chi tiết"
-                        : "Phần IV: Hình thức học & Ý kiến"}
-                    </span>
+                    <div className="flex items-center gap-3 shrink-0">
+                      {q.isRequired && (
+                        <span className="px-2 py-0.5 rounded-full text-[11.5px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                          Bắt buộc
+                        </span>
+                      )}
+                      {q.maxSelect !== undefined && (
+                        <span className="px-2 py-0.5 rounded-full text-[11.5px] font-semibold bg-slate-100 text-slate-700">
+                          Tối đa {q.maxSelect}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600">
+                        <Edit2 className="w-3.5 h-3.5" />
+                        <span>{isOpen ? "Thu gọn" : "Sửa"}</span>
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <label className="flex items-center gap-1.5 text-[15px] text-slate-600 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={q.isRequired}
-                        onChange={(e) => handleUpdateQuestion(q.id, "isRequired", e.target.checked)}
-                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                      />
-                      Bắt buộc trả lời
-                    </label>
+                  {isOpen && (
+                    <div className="px-4 pb-4 pt-2 bg-slate-50/70 border-t border-slate-100 space-y-3">
+                      <div className="flex flex-wrap items-center gap-4">
+                        <label className="flex items-center gap-1.5 text-[13.5px] text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={q.isRequired}
+                            onChange={(e) => handleUpdateQuestion(q.id, "isRequired", e.target.checked)}
+                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          Bắt buộc trả lời
+                        </label>
 
-                    {q.maxSelect !== undefined && (
-                      <div className="flex items-center gap-1 text-[15px] text-slate-600">
-                        <span>Chọn tối đa:</span>
-                        <input
-                          type="number"
-                          min={1}
-                          max={10}
-                          value={q.maxSelect}
-                          onChange={(e) =>
-                            handleUpdateQuestion(q.id, "maxSelect", parseInt(e.target.value) || 1)
-                          }
-                          className="w-14 px-2 py-1 text-[15px] border border-slate-300 rounded-md text-center font-bold"
-                        />
-                        <span>mục</span>
+                        {q.maxSelect !== undefined && (
+                          <div className="flex items-center gap-1.5 text-[13.5px] text-slate-700">
+                            <span>Chọn tối đa:</span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={10}
+                              value={q.maxSelect}
+                              onChange={(e) =>
+                                handleUpdateQuestion(q.id, "maxSelect", parseInt(e.target.value) || 1)
+                              }
+                              className="w-14 px-2 py-0.5 text-[13.5px] border border-slate-300 rounded-md text-center font-bold bg-white"
+                            />
+                            <span>mục</span>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[13px] font-semibold text-slate-600 mb-1">
+                            Tiêu đề câu hỏi
+                          </label>
+                          <input
+                            type="text"
+                            value={q.title}
+                            onChange={(e) => handleUpdateQuestion(q.id, "title", e.target.value)}
+                            className="w-full px-3 py-1.5 text-[14.5px] bg-white border border-slate-300 rounded-lg focus:border-blue-500 focus:outline-hidden font-medium"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[13px] font-semibold text-slate-600 mb-1">
+                            Hướng dẫn ngắn
+                          </label>
+                          <input
+                            type="text"
+                            value={q.instruction || ""}
+                            onChange={(e) => handleUpdateQuestion(q.id, "instruction", e.target.value)}
+                            placeholder="Ví dụ: Chọn tối đa 2 hình thức..."
+                            className="w-full px-3 py-1.5 text-[14.5px] bg-white border border-slate-300 rounded-lg focus:border-blue-500 focus:outline-hidden text-slate-700"
+                          />
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="block text-[13px] font-semibold text-slate-600 mb-1">
+                            Mô tả chi tiết
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={q.description || ""}
+                            onChange={(e) => handleUpdateQuestion(q.id, "description", e.target.value)}
+                            className="w-full px-3 py-1.5 text-[14px] bg-white border border-slate-300 rounded-lg focus:border-blue-500 focus:outline-hidden text-slate-700"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[15px] font-semibold text-slate-700 mb-1">
-                      Tiêu đề hiển thị câu hỏi:
-                    </label>
-                    <input
-                      type="text"
-                      value={q.title}
-                      onChange={(e) => handleUpdateQuestion(q.id, "title", e.target.value)}
-                      className="w-full px-3 py-2 text-[16px] border border-slate-300 rounded-xl focus:border-blue-500 focus:outline-hidden font-medium"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[15px] font-semibold text-slate-700 mb-1">
-                      Hướng dẫn trả lời (dưới tiêu đề):
-                    </label>
-                    <input
-                      type="text"
-                      value={q.instruction || ""}
-                      onChange={(e) => handleUpdateQuestion(q.id, "instruction", e.target.value)}
-                      placeholder="Ví dụ: Chọn tối đa 2 hình thức..."
-                      className="w-full px-3 py-2 text-[16px] border border-slate-300 rounded-xl focus:border-blue-500 focus:outline-hidden text-slate-600"
-                    />
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="block text-[15px] font-semibold text-slate-700 mb-1">
-                      Mô tả / Diễn giải nghiệp vụ chi tiết:
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={q.description || ""}
-                      onChange={(e) => handleUpdateQuestion(q.id, "description", e.target.value)}
-                      className="w-full px-3 py-2 text-[15px] border border-slate-300 rounded-xl focus:border-blue-500 focus:outline-hidden text-slate-600"
-                    />
-                  </div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           {renderedQCount < totalQCount && (
-            <div className="py-2.5 text-center text-[15px] font-semibold text-slate-400 bg-slate-50/70 rounded-xl border border-dashed border-slate-200 animate-pulse">
+            <div className="py-2 text-center text-[13.5px] font-semibold text-slate-400 bg-slate-50/70 rounded-xl border border-dashed border-slate-200 animate-pulse">
               Đang hiển thị {renderedQCount} / {totalQCount} câu hỏi...
             </div>
           )}

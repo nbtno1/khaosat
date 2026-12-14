@@ -5,7 +5,9 @@ import mongoose, { Types } from "mongoose";
 import { SurveyResponse } from "../../src/models/SurveyResponse";
 import { DuplicateDetectionService } from "../../src/services/duplicate-detection.service";
 
-const testDb = "mongodb://127.0.0.1:27017/khaosat_admin_demo_20261123_tests";
+const testDb = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/khaosat_admin_demo_20261123_tests";
+const uri = new URL(testDb);
+assert.ok(["127.0.0.1", "localhost"].includes(uri.hostname) && uri.pathname === "/khaosat_admin_demo_20261123_tests");
 process.env.MONGODB_URI = testDb;
 const currentCampaign = new Types.ObjectId();
 const otherCampaign = new Types.ObjectId();
@@ -20,7 +22,7 @@ async function run() {
     part1: {
       provinceCode: "24", provinceName: "Địa bàn kiểm thử", communeCode: "00001",
       communeName: "Xã kiểm thử", agencyCode: "UBND", agencyName: "Cơ quan kiểm thử",
-      positionCode: "CHUYEN_VIEN", positionTitle: "Chuyên viên", capacities: ["CAN_BO"], experienceYears: "GT_3",
+      positionCode: "CHUYEN_VIEN", positionTitle: "Chuyên viên", capacities: ["CAN_BO"], experienceYears: "GT_3" as const,
     },
     part2: { workgroupStatuses: [] }, part4: { preferredFormats: [] },
   };
@@ -38,7 +40,9 @@ async function run() {
     assert.equal(group.responses[0].reviewStatus, "VALID");
     assert.equal(group.responses[1].reviewStatus, "PENDING_REVIEW");
     const found = (await DuplicateDetectionService.getDuplicateGroups()).filter(item => item.businessHash === hash);
-    assert.deepEqual(found.map(item => item.count).sort(), [1,2]);
+    assert.deepEqual(found.map(item => ({ campaignId: item.campaignId, count: item.count })), [
+      { campaignId: String(currentCampaign), count: 2 },
+    ]);
     const school = { id: String(new Types.ObjectId()), role: 'SCHOOL_VIEWER' as const };
     const department = { id: String(new Types.ObjectId()), role: 'TECHNICAL_ADMIN' as const };
     const target = String(fixtureIds[1]);

@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import type { SafeAnalyticsReport } from "@/lib/report-types";
 import { isIsolatedAdminDemo } from "@/lib/admin-demo-env";
 import { StatisticalDisclosureService, SUPPRESSED_LABEL } from "./statistical-disclosure.service";
 
@@ -41,6 +42,31 @@ const THIN_BORDER: Partial<ExcelJS.Borders> = {
 };
 
 export class ExcelExportService {
+  static async generatePublishedWorkbookBuffer(report: SafeAnalyticsReport): Promise<Buffer> {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "Hệ thống khảo sát";
+    for (const id of ["b1", "b2", "b3", "b4", "b5", "b6"]) {
+      const sheet = workbook.addWorksheet(id.toUpperCase());
+      sheet.columns = [{ width: 54 }, ...Array.from({ length: 10 }, () => ({ width: 24 }))];
+      sheet.addRow(["Phạm vi", report.scope]);
+      sheet.addRow(["Chế độ", "Đã bảo vệ nhóm nhỏ"]);
+      if (id === "b1") {
+        const { valid, outOfScope, eligible, excluded, communes } = report.sample;
+        this.formatHeaderRow(sheet.addRow(["Phiếu hợp lệ", "Ngoài phạm vi", "Đủ điều kiện", "Đã loại", "Xã có phiếu"]));
+        sheet.addRow([valid, outOfScope, eligible, excluded, communes]);
+      }
+      for (const section of report.sections.filter(item => item.id === id || item.id.startsWith(id + "-"))) {
+        sheet.addRow([]);
+        sheet.addRow([section.title]);
+        if (section.note) sheet.addRow([section.note]);
+        this.formatHeaderRow(sheet.addRow(["Nội dung", ...section.columns]));
+        for (const row of section.rows) sheet.addRow([row.label, ...row.cells]);
+      }
+      if (id === "b6") for (const limitation of report.limitations) sheet.addRow([limitation]);
+    }
+    return Buffer.from(await workbook.xlsx.writeBuffer());
+  }
+
   /**
    * Tạo workbook ExcelJS đầy đủ 6 sheet tổng hợp theo chuẩn kiểm toán
    */
@@ -591,6 +617,10 @@ export class ExcelExportService {
     this.formatHeaderRow(headerRow);
     headerRow.height = 28;
 
+    const original = workbook.addWorksheet("CanCu_Phieu");
+    original.columns = [{ width: 26 }, { width: 26 }, { width: 16 }, { width: 66 }, { width: 19 }, { width: 12 }, { width: 75 }];
+    this.formatHeaderRow(original.addRow(["Mã phiếu", "Đợt", "Bộ phiếu", "Dấu cấu hình", "Nguồn", "Phần JSON", "Nội dung"]));
+
     responses.forEach((resp, idx) => {
       const part1 = resp.part1 || {};
       const part2 = resp.part2 || {};
@@ -599,20 +629,16 @@ export class ExcelExportService {
 
       // Đếm số nhóm việc đang làm
       let doingCount = 0;
-      if (part2.workgroupStatuses) {
-        doingCount = Object.values(part2.workgroupStatuses).filter(
-          (st) => st === "DOING"
-        ).length;
-      }
+      if (Array.isArray(part2.workgroupStatuses)) doingCount = part2.workgroupStatuses.filter(
+        (entry: { status: string }) => entry.status === "CURRENTLY_DOING"
+      ).length;
 
       // Tổng hợp chuyên đề đã chọn
       const selectedTopics: string[] = [];
       const urgencyLevels: string[] = [];
       if (Array.isArray(part3)) {
         part3.forEach((p: any) => {
-          if (p.selectedTopicIds && p.selectedTopicIds.length > 0) {
-            selectedTopics.push(...p.selectedTopicIds);
-          }
+          if (Array.isArray(p.selectedTopics)) selectedTopics.push(...p.selectedTopics);
           if (p.urgencyLevel) {
             urgencyLevels.push(`N${p.workgroupId}: ${p.urgencyLevel}`);
           }
@@ -622,19 +648,19 @@ export class ExcelExportService {
       const row = ws.addRow([
         idx + 1,
         resp._id ? resp._id.toString() : `RESP_${idx + 1}`,
-        resp.createdAt ? new Date(resp.createdAt).toLocaleString("vi-VN") : "",
+        resp.submittedAt ? new Date(resp.submittedAt).toISOString() : resp.createdAt ? new Date(resp.createdAt).toISOString() : "",
         part1.provinceName || part1.provinceCode || "",
         part1.communeName || part1.communeCode || "",
         part1.agencyName || part1.agencyCode || "",
-        part1.positionName || part1.positionCode || "",
-        Array.isArray(part1.capacityCodes) ? part1.capacityCodes.join(", ") : "",
-        part1.yearsOfExperience !== undefined ? part1.yearsOfExperience : "",
+        part1.positionTitle || part1.positionName || part1.positionCode || "",
+        Array.isArray(part1.capacities) ? part1.capacities.join(", ") : "",
+        part1.experienceYears || "",
         `${doingCount} nhóm đang làm`,
         resp.isOutOfScope ? "Ngoài phạm vi" : "Hợp lệ",
         selectedTopics.join("; ") || "Không chọn",
         urgencyLevels.join("; ") || "Không có",
-        Array.isArray(part4.selectedLearningFormatIds) ? part4.selectedLearningFormatIds.join(", ") : "",
-        part4.suggestions || "",
+        Array.isArray(part4.preferredFormats) ? part4.preferredFormats.join(", ") : "",
+        part4.otherOpinions || "",
         resp.isSuspectedDuplicate ? "Nghi trùng" : "Bình thường",
         resp.reviewStatus || "VALID",
       ]);
@@ -643,6 +669,16 @@ export class ExcelExportService {
         cell.border = THIN_BORDER;
         cell.alignment = { vertical: "middle" };
       });
+      const json = JSON.stringify({
+        submittedAt: resp.submittedAt || resp.createdAt,
+        answers: resp.originalSubmission ?? { part1, part2, part3, part4 },
+        reviewStatus: resp.reviewStatus, reviewRevision: resp.reviewRevision, reviewHistory: resp.reviewHistory,
+      });
+      const chunks = json.match(/[\s\S]{1,24000}/gu) ?? [];
+      chunks.forEach((chunk, index) => original.addRow([
+        String(resp._id ?? ""), String(resp.campaignId ?? ""), resp.schemaVersion, resp.configurationHash ?? "",
+        resp.originalSubmission ? "Bản nộp đã lưu" : "Phiếu lưu trước đây", index + 1, chunk,
+      ]));
     });
 
     this.autoFitColumns(ws);

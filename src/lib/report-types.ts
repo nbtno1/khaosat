@@ -32,10 +32,50 @@ export interface SafeAnalyticsReport {
   limitations: string[];
 }
 
+export interface SafeUnitSurveyKit {
+  provinceCode: string;
+  provinceName: string;
+  surveyUrl: string;
+  qrCodeDataUrl?: string;
+  status: "ACTIVE" | "PAUSED" | "EXPIRED";
+}
+
+export interface SafeCommuneProgressRow {
+  code: string;
+  name: string;
+  type: string;
+  hasSubmissions: boolean;
+  received: string;
+  valid: string;
+}
+
 export interface SafeProgressReport {
   kind: "restricted";
   scope: string;
   isDemo: boolean;
   summary: Array<{ label: string; value: string }>;
-  provinces: Array<{ code: string; name: string; received: string; valid: string; completion: string }>;
+  coverage: {
+    activeProvinces: number;
+    totalProvinces: number;
+    surveyedCommunes: string;
+    totalCommunes: number;
+  };
+  sampleQuality: Array<{
+    key: "eligible" | "outOfScope" | "pending" | "excluded";
+    label: string;
+    count: string;
+  }>;
+  agencyDistribution: Array<{ code: string; name: string; count: string }>;
+  provinces: Array<{
+    code: string;
+    name: string;
+    received: string;
+    valid: string;
+    communesSurveyed: string;
+    totalCommunes: number;
+    deploymentStatus: "SURVEYING" | "CLOSED" | "NOT_STARTED" | null;
+    completion: string;
+  }>;
+  unitSurveyKit?: SafeUnitSurveyKit | null;
+  communeBreakdown?: SafeCommuneProgressRow[];
 }

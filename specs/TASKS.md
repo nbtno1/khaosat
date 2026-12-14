@@ -566,3 +566,41 @@ Toàn bộ quá trình phát triển được phân rã thành các nhiệm vụ
 - Đối chiếu AC-18 đến AC-25. Quy tắc công bố trong AC-25 áp dụng ngoài môi trường demo minh họa. Các chỉ số và mẫu số nghiệp vụ giữ nguyên công thức.
 - Typecheck, lint, build, 260 kiểm tra quyền/công bố, 26 kiểm tra B1–B6, bộ test Excel và 96 kiểm tra trình duyệt/API/tệp họp đạt. Lint còn cảnh báo có sẵn. Bằng chứng tại `docs/evidence/demo-single-report/qa.json`.
 - Prompt tại `docs/PROMPT-ANTIGRAVITY-RA-SOAT-QUAN-TRI.md` yêu cầu bàn giao một tệp báo cáo. Tệp giới thiệu cho cuộc họp đã cập nhật.
+
+### TASK-033 — Thực hiện các mục đã duyệt sau rà soát demo
+
+- Triển khai L01, L02, L03, L04, L09, D01, D02, D07 theo [Spec 25](25-DEMO-APPROVED-RELEASE-RULES.md) trên worktree demo.
+- Kiểm tra AC-31 đến AC-35 trên MongoDB minh họa riêng. Typecheck, lint, build Next.js và kiểm tra cấu hình Compose chạy thành công. Cần nghiệm thu Docker trên máy có Docker Engine và cấu hình HTTPS thực tế.
+
+### TASK-034 — Thực hiện đề xuất đã chốt sau nghiệm thu
+
+- Phạm vi theo [Spec 26](26-POST-ACCEPTANCE-IMPROVEMENTS.md). Ưu tiên đăng nhập, số liệu căn cứ, giờ hiệu lực và QR, gửi lại phiếu, bảo vệ dữ liệu vận hành và vùng đọc B1–B6 trên điện thoại.
+- Kiểm tra hồi quy trên DB demo riêng và đối chiếu màn đăng nhập giữa hai cấu hình runtime. Đối chiếu cả quyền đọc bản xem thử bộ phiếu và xem trước đồng bộ danh mục.
+
+### TASK-035 — Chuẩn bị vận hành và cấp tài khoản qua thư
+
+- Phạm vi [Spec 27](27-RELEASE-OPERATIONS.md), AC-42 đến AC-45.
+- Gửi liên kết một lần, giới hạn yêu cầu, SMTP mã hóa, hướng dẫn Cục, backup và phục hồi, giám sát, đóng gói nội bộ và xử lý cảnh báo.
+- Bằng chứng cục bộ ở ../../buoc2-20261213. Cần xác nhận kết nối thư công vụ, proxy HTTPS, Docker Engine và lịch chạy trên máy chủ được cấp.
+- COMPLETED trên bản demo ngày 13/12/2026. 16 bộ kiểm thử, 12 luồng, 12 kiểm tra UI, khôi phục đủ 15 tập dữ liệu và kiểm tra tệp xuất đạt. Xem BAO-CAO-BUOC-2.html.
+
+
+## H01–H08 • 13/12/2026
+
+Đã triển khai H01–H08 trên demo. Đo lại trên hạ tầng được cấp qua HTTPS trước khi duyệt mức phục vụ. Kiểm tra riêng tải kéo dài, mạng chung, phiếu nhiều nhóm và lỗi máy.
+
+## 13/12/2026 • Hàng chờ email
+
+COMPLETED. Kiểm thử email.worker trên 1, 2 và 4 tiến trình. Theo dõi khi cấp SMTP thật.
+
+## 13/12/2026 • Windows Server
+
+Đã chuẩn bị W01–W10 cho Windows. Chờ nghiệm thu dịch vụ, IIS, lịch sao lưu, phục hồi và tải trên máy được cấp.
+
+## 13/12/2026 • Chốt A01–C03
+
+Đã áp dụng thay đổi ứng dụng A01–A05, B08, C01–C02. Chuẩn bị A06 và B01–B07, B09–B10, C03. Chờ hạ tầng để nghiệm thu Windows.
+
+## 14/12/2026 • RC3
+
+COMPLETED • RC-01–05, RC-08–09. Bản Windows RC3 đã qua 12 luồng nghiệp vụ, 27 lượt kiểm tra giao diện B3–B5 và kiểm tra hàng đợi SMTP nội bộ với 1, 2, 4 tiến trình. RC-06 và RC-07 chờ hạ tầng thật.

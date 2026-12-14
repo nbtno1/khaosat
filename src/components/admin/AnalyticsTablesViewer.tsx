@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CircleHelp, Download, MapPin, ShieldCheck } from "lucide-react";
 import type { AnalyticsCampaign, SafeAnalyticsReport } from "@/lib/report-types";
@@ -8,10 +8,30 @@ import { useAdminSession } from "./AdminSession";
 import { AnalyticsReportPanel, reportTabs } from "./ReadOnlyReports";
 import { inputClass, RefreshButton, ReportStatus, useReadOnlyData } from "./RoleWorkspace";
 import { AnalyticsNumberHelp } from "./AnalyticsNumberHelp";
+import { ReportArchiveControls } from "./ReportArchiveControls";
 
 export function AnalyticsTablesViewer() {
   const help = useRef<HTMLDialogElement>(null);
   const exportsMenu = useRef<HTMLDetailsElement>(null);
+  const [download, setDownload] = useState<"idle" | "busy" | "done" | "failed">("idle");
+  async function downloadExcel(event: React.MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    if (download === "busy") return;
+    if (exportsMenu.current) exportsMenu.current.open = false;
+    setDownload("busy");
+    try {
+      const response = await fetch(event.currentTarget.href, { cache: "no-store" });
+      if (!response.ok || !response.headers.get("Content-Type")?.includes("spreadsheetml")) throw Error("Excel");
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "Bao_cao.xlsx";
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setDownload("done");
+    } catch { setDownload("failed"); }
+  }
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const user = useAdminSession();
   const params = useSearchParams();
   const pathname = usePathname();
@@ -34,17 +54,15 @@ export function AnalyticsTablesViewer() {
   const { data, loading, error, reload } = useReadOnlyData<SafeAnalyticsReport>("/api/admin/analytics/tables?" + reportQuery);
   const pending = loading || (campaignsLoading && !campaignId);
   const report = !pending && !campaignError && !error ? data : null;
-  const demo = data?.isDemo ?? (process.env.NEXT_PUBLIC_DEMO_MODE === "true");
-  const protectedOutput = protectedView && !demo;
+  const protectedOutput = protectedView;
   const excelQuery = new URLSearchParams(scopeQuery);
-  if (!demo) excelQuery.set("mode", protectedOutput ? "LOCAL_CONFIDENTIAL" : "INTERNAL");
+  excelQuery.set("mode", protectedOutput ? "LOCAL_CONFIDENTIAL" : "INTERNAL");
   const scopeName = data?.scope ?? provinces?.find(item => item.code === province)?.name ??
     (local ? user.organization : "Toàn hệ thống");
 
   function update(key: string, value: string) {
     if (exportsMenu.current) exportsMenu.current.open = false;
     const next = new URLSearchParams(window.location.search);
-    if (demo) next.delete("visibility");
     if (value) next.set(key, value);
     else next.delete(key);
     window.history.replaceState(null, "", pathname + (next.size ? "?" + next : ""));
@@ -56,6 +74,10 @@ export function AnalyticsTablesViewer() {
   }
 
   return <div data-workspace="analytics" className="flex h-full min-h-0 min-w-0 flex-col gap-2">
+    {download !== "idle" && <div role="status" className="flex items-center justify-between rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-950">
+      {download === "busy" ? "Đang tạo Excel… Vui lòng giữ trang này mở." : download === "done" ? "Đã chuyển tệp Excel tới trình duyệt." : "Chưa tạo được Excel. Vui lòng thử lại."}
+      {download !== "busy" && <button type="button" className="p-1 font-bold" onClick={() => setDownload("idle")}>Đóng</button>}
+    </div>}
     <div className="shrink-0 space-y-2">
       <header className="flex items-start justify-between gap-2 rounded-2xl border border-[#d5e5f5] bg-[#edf5fc] px-3 py-2 sm:items-center sm:px-5">
         <div className="min-w-0">
@@ -70,7 +92,12 @@ export function AnalyticsTablesViewer() {
           <RefreshButton refresh={refresh} loading={pending} />
         </div>
       </header>
-      <div className="civic-panel flex flex-wrap items-end justify-between gap-x-4 gap-y-2 rounded-xl px-3 py-2">
+      <button type="button" className="civic-panel flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-sm font-semibold sm:hidden"
+        aria-expanded={filtersOpen} aria-controls="analytics-filters" onClick={() => setFiltersOpen(open => !open)}>
+        <span className="min-w-0 truncate">{scopeName}{campaign ? " · " + campaign.code : ""}</span>
+        <span className="shrink-0 text-[#12457a]">{filtersOpen ? "Thu gọn" : "Bộ lọc và xuất"}</span>
+      </button>
+      <div id="analytics-filters" className={`civic-panel ${filtersOpen ? "flex" : "hidden"} flex-wrap items-end justify-between gap-x-4 gap-y-2 rounded-xl px-3 py-2 sm:flex`}>
         <div className="flex min-w-0 flex-wrap items-end gap-2.5">
           {(!local || user.assignedProvinceCodes.length > 1) ? (
             <label className="grid gap-1 text-sm font-semibold text-slate-600">
@@ -94,9 +121,9 @@ export function AnalyticsTablesViewer() {
           </label> : campaign && <span className="inline-flex min-h-8 items-center rounded-lg px-2 text-sm font-semibold text-slate-600 lg:min-h-11" title={campaign.title}>Đợt {campaign.code}</span>}
         </div>
 
-        {(technical || !demo) && <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {technical ? <>
-            {!demo && <label className="grid gap-1 text-sm font-semibold text-slate-600">
+            {<label className="grid gap-1 text-sm font-semibold text-slate-600">
               Chế độ số liệu
               <select aria-label="Chế độ số liệu" className={inputClass + (protectedView ? " border-teal-200 bg-teal-50 text-teal-900" : " border-blue-200 bg-blue-50 text-[#12457a]")} value={protectedView ? "protected" : "internal"}
                 onChange={event => update("visibility", event.target.value === "protected" ? "protected" : "")}>
@@ -114,16 +141,28 @@ export function AnalyticsTablesViewer() {
                 <Download className="size-4" aria-hidden="true" /> Xuất dữ liệu
               </summary>
               <div className="absolute left-0 z-20 mt-1 grid w-48 gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-lg sm:left-auto sm:right-0">
-                <a className="rounded-lg px-3 py-2 hover:bg-slate-100" href={"/api/admin/export/excel?" + excelQuery}>{demo ? "Excel 6 bảng" : protectedOutput ? "Excel địa phương" : "Excel nội bộ"}</a>
+                <a className="rounded-lg px-3 py-2 hover:bg-slate-100" aria-disabled={download === "busy"} onClick={downloadExcel} href={"/api/admin/export/excel?" + excelQuery}>{protectedOutput ? "Excel đã bảo vệ" : "Excel nội bộ"}</a>
                 {!protectedOutput && <a className="rounded-lg px-3 py-2 hover:bg-slate-100" href={"/api/admin/export/raw-data?" + scopeQuery}>Dữ liệu gốc</a>}
               </div>
             </details>}
-          </> : <button type="button" aria-haspopup="dialog" onClick={() => help.current?.showModal()}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 text-sm font-semibold text-teal-900 hover:bg-teal-100">
-            <ShieldCheck className="size-4 shrink-0" aria-hidden="true" /> Đã bảo vệ nhóm nhỏ
-            <CircleHelp className="size-3.5 shrink-0" aria-hidden="true" />
-          </button>}
-        </div>}
+            <ReportArchiveControls query={scopeQuery.toString()} ready={Boolean(report && !protectedOutput)} />
+          </> : <>
+            {<button type="button" aria-haspopup="dialog" onClick={() => help.current?.showModal()}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 text-sm font-semibold text-teal-900 hover:bg-teal-100">
+              <ShieldCheck className="size-4 shrink-0" aria-hidden="true" /> Đã bảo vệ nhóm nhỏ
+              <CircleHelp className="size-3.5 shrink-0" aria-hidden="true" />
+            </button>}
+            {report && (
+              <a
+                aria-disabled={download === "busy"} onClick={downloadExcel} href={"/api/admin/export/excel?" + excelQuery}
+                className={inputClass + " inline-flex items-center gap-2 font-semibold text-[#12457a] hover:bg-blue-50"}
+              >
+                <Download className="size-4 shrink-0" aria-hidden="true" />
+                <span>Xuất Excel 6 bảng</span>
+              </a>
+            )}
+          </>}
+        </div>
       </div>
 
       <div role="tablist" aria-label="Bảng kết quả" className="grid grid-cols-6 gap-1 rounded-xl border border-slate-200 bg-[#f2f6fb] p-1">
@@ -152,6 +191,6 @@ export function AnalyticsTablesViewer() {
       <ReportStatus loading={pending} error={campaignError || error} refresh={refresh} />
       {report && <AnalyticsReportPanel key={tab + "|" + scopeQuery} tab={tab} report={report} />}
     </div>
-    <AnalyticsNumberHelp dialogRef={help} demo={demo} />
+    <AnalyticsNumberHelp dialogRef={help} demo={false} />
   </div>;
 }

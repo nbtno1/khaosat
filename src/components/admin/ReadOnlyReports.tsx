@@ -159,6 +159,7 @@ function groupSummaryChips(tab: TabId, groupRows: ReportRow[]) {
 
 export function AnalyticsReportPanel({ tab, report }: { tab: TabId; report: SafeAnalyticsReport }) {
   const meta = reportTabs.find(item => item.id === tab)!;
+  const [filtersVisible, setFiltersVisible] = useState(false);
   const [distribution, setDistribution] = useState("b1");
   const [group, setGroup] = useState("");
   const [role, setRole] = useState("");
@@ -211,8 +212,7 @@ export function AnalyticsReportPanel({ tab, report }: { tab: TabId; report: Safe
       .filter(([code]) => byCode.has(code))
       .map(([code, name]) => ({ code, name, items: byCode.get(code)! }));
   }, [groupOptions, isGrouped, rows]);
-  const defaultOpenCode = groupedBuckets[0]?.code ?? "";
-  const isGroupOpen = (code: string) => Boolean(group) || (code in openGroups ? openGroups[code] : code === defaultOpenCode);
+  const isGroupOpen = (code: string) => Boolean(group) || Boolean(openGroups[code]);
   const allGroupsOpen = groupedBuckets.length > 0 && groupedBuckets.every(b => isGroupOpen(b.code));
   const toggleAllGroups = () => {
     const next = !allGroupsOpen;
@@ -241,7 +241,11 @@ export function AnalyticsReportPanel({ tab, report }: { tab: TabId; report: Safe
     <div className={"flex flex-wrap items-start justify-between gap-2 rounded-xl border border-l-4 px-3.5 py-2 sm:px-4 " + headingTone[tab]}>
       <div>
         <h2 className="text-lg font-bold leading-snug text-[#0e1c2e] sm:text-[21px]">{heading}</h2>
-        <p className="mt-0.5 text-[14.5px] leading-snug text-slate-600">{tab === "b3" ? section.note : meta.hint}</p>
+        {tab === "b3" && <details className="mt-1 text-sm text-slate-700 sm:hidden">
+          <summary className="cursor-pointer font-semibold">Cách đọc kết quả tự đánh giá</summary>
+          <p className="mt-1">{section.note}</p>
+        </details>}
+        <p className={(tab === "b3" ? "hidden sm:block " : "") + "mt-0.5 text-[14.5px] leading-snug text-slate-600"}>{tab === "b3" ? section.note : meta.hint}</p>
       </div>
       {(tab === "b1" || tab === "b2") && <div className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-[#12457a]">
         {reference} <span className="ml-1 text-base tabular-nums"><Metric value={referenceValue} /></span>
@@ -269,7 +273,12 @@ export function AnalyticsReportPanel({ tab, report }: { tab: TabId; report: Safe
     </>}
 
     {tab === "b6" ? <FormatBars section={section} report={report} /> : <>
-      <div className="flex flex-wrap items-end gap-2.5">
+      {tab === "b3" && <button type="button" aria-expanded={filtersVisible} aria-controls="gap-controls"
+        onClick={() => setFiltersVisible(value => !value)}
+        className="min-h-11 w-full rounded-xl border bg-white px-3 text-left font-semibold text-blue-900 sm:hidden">
+        {filtersVisible ? "Thu gọn bộ lọc" : "Lọc và sắp xếp"}{hasFilter ? " · Đang lọc" : ""}
+      </button>}
+      <div id="gap-controls" className={(tab === "b3" && !filtersVisible ? "hidden sm:flex" : "flex") + " flex-wrap items-end gap-2.5"}>
         {tab === "b1" && <label className="grid gap-1 text-sm font-semibold text-slate-600">
           Phân tổ theo
           <select aria-label="Phân tổ theo" value={distribution} className={inputClass} onChange={event => setDistribution(event.target.value)}>
@@ -385,14 +394,14 @@ export function AnalyticsReportPanel({ tab, report }: { tab: TabId; report: Safe
             const open = isGroupOpen(bucket.code);
             return <div key={bucket.code} className="civic-panel overflow-hidden rounded-xl border border-slate-200/90">
               <button type="button" aria-expanded={open} onClick={() => toggleOneGroup(bucket.code)}
-                className={"flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left transition-colors cursor-pointer " +
+                className={"flex w-full flex-col items-stretch gap-2 px-3 py-3 text-left transition-colors cursor-pointer sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4 " +
                   (open ? "bg-[#f2f7fc] border-b border-slate-200" : "bg-white hover:bg-slate-50")}>
-                <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="flex min-w-0 items-start gap-2 sm:flex-1 sm:items-center sm:gap-2.5">
                   <ChevronDown className={"size-4 shrink-0 text-[#12457a] transition-transform " + (open ? "rotate-180" : "-rotate-90")} aria-hidden="true" />
                   <span className="shrink-0 rounded bg-[#12457a] px-2 py-0.5 text-xs font-bold text-white">{bucket.code}</span>
-                  <span className="font-bold leading-snug text-[#0e1c2e]">{bucket.name}</span>
+                  <span className="min-w-0 break-words font-bold leading-snug text-[#0e1c2e]">{bucket.name}</span>
                 </span>
-                <span className="flex flex-wrap items-center gap-1.5">
+                <span className="flex min-w-0 flex-wrap items-center gap-1.5 pl-6 sm:pl-0">
                   {groupSummaryChips(tab, bucket.items)}
                 </span>
               </button>

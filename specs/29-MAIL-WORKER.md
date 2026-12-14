@@ -1,0 +1,3 @@
+# 29. Kiểm tra hàng chờ email khi khởi động
+
+Ngày 13/12/2026. Tiếp nối Spec 27–28. Phân biệt lỗi khởi tạo, truy vấn và gửi SMTP. Giữ cảnh báo khi có lỗi, không ghi URI, email, token hay mật khẩu. Không thay schema, API hoặc giao diện. Giữ cơ chế nhận việc nguyên tử, tư cách người gửi và hạn dùng. Kiểm tra tải 1, 2 và 4 tiến trình trên DB minh họa. Kiểm tra hàng chờ bằng SMTP cục bộ và đối chiếu không gửi trùng. Bổ sung hướng dẫn Gmail và vận hành hai máy.

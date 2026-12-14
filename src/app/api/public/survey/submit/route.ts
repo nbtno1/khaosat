@@ -1,9 +1,17 @@
+import { incident } from "@/lib/operations";
+import { throttle, clientKey } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { connectToDatabase } from "@/lib/db";
 import { SurveyLink } from "@/models/SurveyLink";
 import { Campaign } from "@/models/Campaign";
+import { Commune } from "@/models/Commune";
+import { loadSurveyConfiguration } from "@/services/public-survey-data.service";
+import { validateSurveyContext } from "@/lib/validations/survey-context";
+import { checkSurveyWindow } from "@/lib/survey-window";
 import {
   SurveyResponse,
+  type ISurveyResponse,
   WorkgroupStatus as DBWorkgroupStatus,
   RoleType as DBRoleType,
   UrgencyLevel as DBUrgencyLevel,
@@ -36,9 +44,17 @@ function mapUrgencyLevel(val?: string | null): DBUrgencyLevel | null {
   return "WITHIN_YEAR";
 }
 
+function savedResponse(response: Pick<ISurveyResponse, "_id" | "isOutOfScope" | "isSuspectedDuplicate">, status: 200 | 201) {
+  return NextResponse.json({
+    success: true,
+    message: "Đã gửi phiếu khảo sát thành công. Cảm ơn sự phối hợp của đồng chí!",
+    data: { responseId: response._id, isOutOfScope: response.isOutOfScope, isSuspectedDuplicate: response.isSuspectedDuplicate },
+  }, { status });
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
 
     // 1. Zod Validation
     const validationResult = SurveySubmissionSchema.safeParse(body);
@@ -61,48 +77,80 @@ export async function POST(req: NextRequest) {
     // 2. Connect Database
     await connectToDatabase();
 
-    // 3. Verify Survey Link & Campaign
-    const link = await SurveyLink.findOne({ token: data.token });
-    if (!link || link.status !== "ACTIVE") {
+    // 3. Verify Survey Link & Campaign & Time Window
+    const link = await SurveyLink.findOne({ token: data.token }).select("campaignId provinceCode provinceName status openFrom openUntil").lean();
+    const submissionHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+    const replay = (saved: Pick<ISurveyResponse, "_id" | "isOutOfScope" | "isSuspectedDuplicate" | "submissionHash">) =>
+      saved.submissionHash && saved.submissionHash !== submissionHash
+        ? NextResponse.json({success:false,error:{code:"CONTENT_CHANGED",message:"Phiếu cũ đã được nhận. Nội dung mới chưa được ghi. Liên hệ đầu mối nếu cần điều chỉnh."}},{status:409})
+        : savedResponse(saved, 200);
+    const retryScope = link && data.submissionId ? { linkId: link._id, submissionId: data.submissionId } : null;
+    if (retryScope) {
+      await SurveyResponse.init();
+      const saved = await SurveyResponse.collection.findOne(retryScope, { projection: { _id: 1, isOutOfScope: 1, isSuspectedDuplicate: 1, submissionHash: 1 } });
+      if (saved) return replay(saved as unknown as ISurveyResponse);
+    }
+    const key = clientKey(req);
+    const shared = key === "shared";
+    const configured = Number(shared ? process.env.SURVEY_SHARED_RPM : process.env.SURVEY_IP_RPM);
+    const rpm = Number.isInteger(configured) && configured > 0 && configured <= 10000 ? configured : shared ? 1200 : 300;
+    const [limited, campaign] = await Promise.all([
+      throttle("survey", (link ? String(link._id) : "unknown") + ":" + key, link ? rpm : 60, 60),
+      link ? await Campaign.findById(link.campaignId).select("status startDate endDate schemaVersion").lean() : null,
+    ]);
+    if (limited) return limited;
+    const windowCheck = checkSurveyWindow(campaign, link);
+    if (!windowCheck.ok || !link || !campaign) {
       return NextResponse.json(
         {
           success: false,
           error: {
-            code: "LINK_INACTIVE",
-            message: "Đường dẫn khảo sát này không tồn tại hoặc đã tạm dừng tiếp nhận phản hồi.",
+            code: windowCheck.ok ? "LINK_INACTIVE" : windowCheck.code,
+            message: windowCheck.ok
+              ? "Đường dẫn khảo sát này không tồn tại hoặc đã tạm dừng."
+              : windowCheck.message,
           },
         },
         { status: 403 }
       );
     }
 
-    const campaign = await Campaign.findById(link.campaignId);
-    if (!campaign || campaign.status !== "OPEN") {
-      return NextResponse.json(
-        {
-          success: false,
-          error: {
-            code: "CAMPAIGN_CLOSED",
-            message: "Đợt khảo sát đã kết thúc. Cảm ơn sự quan tâm của đồng chí!",
-          },
-        },
-        { status: 403 }
-      );
+    const [schema, commune] = await Promise.all([
+      loadSurveyConfiguration(campaign.schemaVersion),
+      Commune.findOne({ communeCode: data.part1.communeCode, provinceCode: link.provinceCode, isActive: true }).select("communeCode name districtName type").lean(),
+    ]);
+    if (!schema) {
+      return NextResponse.json({ success: false, error: { code: "CONFIG_UNAVAILABLE", message: "Bộ phiếu hiện chưa khả dụng." } }, { status: 409 });
     }
+    const validated = validateSurveyContext(data, {
+      schema,
+      provinceCode: link.provinceCode,
+      provinceName: link.provinceName,
+      commune: commune ? { code: commune.communeCode, name: commune.name, districtName: commune.districtName || commune.type } : null,
+    });
+    if (!validated.ok) {
+      return NextResponse.json({ success: false, error: { code: "VALIDATION_FAILED", message: validated.error } }, { status: 400 });
+    }
+    const part1 = validated.part1;
+    const configurationHash = createHash("sha256").update(JSON.stringify({
+      workgroups: schema.workgroups, roles: schema.roles, difficulties: schema.difficulties,
+      learningFormats: schema.learningFormats, urgencyLevels: schema.urgencyLevels,
+      agency: validated.position.agency, position: validated.position.position, groupIds: validated.position.groupIds,
+    })).digest("hex");
 
     // 4. Compute 4-point Business Hash for duplicate detection (ADR-005)
     const businessHash = computeBusinessHash(
-      data.part1.communeCode,
-      data.part1.agencyCode,
-      data.part1.positionCode,
+      part1.communeCode,
+      part1.agencyCode,
+      part1.positionCode,
       data.part2.workgroupStatuses
     );
 
     // 5. Duplicate Detection Check
-    const existingMatch = await SurveyResponse.findOne({
+    const existingMatch = await SurveyResponse.collection.findOne({
       campaignId: campaign._id,
       businessHash,
-    });
+    }, { projection: { _id: 1, duplicateGroupId: 1 } });
 
     const isSuspectedDuplicate = !!existingMatch;
     let duplicateGroupId: string | null = null;
@@ -124,16 +172,19 @@ export async function POST(req: NextRequest) {
     const newResponse = new SurveyResponse({
       campaignId: campaign._id,
       linkId: link._id,
-      schemaVersion: data.schemaVersion || "3.3",
+      schemaVersion: schema.version,
+      configurationHash,
+      submissionId: data.submissionId, submissionHash,
+      originalSubmission: { schemaVersion: schema.version, part1, part2: data.part2, part3: data.part3, part4: data.part4 },
       part1: {
-        provinceCode: data.part1.provinceCode,
-        provinceName: data.part1.provinceName,
-        communeCode: data.part1.communeCode,
-        communeName: data.part1.communeName,
-        agencyCode: data.part1.agencyCode,
-        agencyName: data.part1.agencyName,
-        positionCode: data.part1.positionCode,
-        positionTitle: data.part1.positionName,
+        provinceCode: link.provinceCode,
+        provinceName: part1.provinceName,
+        communeCode: part1.communeCode,
+        communeName: part1.communeName,
+        agencyCode: part1.agencyCode,
+        agencyName: part1.agencyName,
+        positionCode: part1.positionCode,
+        positionTitle: part1.positionName,
         positionOtherText: data.part1.positionOtherText || null,
         capacities: data.part1.capacities,
         capacitiesOtherText: data.part1.capacityOtherText || null,
@@ -174,27 +225,42 @@ export async function POST(req: NextRequest) {
       submittedAt: new Date(),
     });
 
-    await newResponse.save();
-
-    // 8. Update SurveyLink Metrics
-    link.totalSubmissions = (link.totalSubmissions || 0) + 1;
-    link.lastSubmissionAt = new Date();
-    await link.save();
-
-    return NextResponse.json(
-      {
-        success: true,
-        message: "Đã gửi phiếu khảo sát thành công. Cảm ơn sự phối hợp của đồng chí!",
-        data: {
-          responseId: newResponse._id,
-          isOutOfScope,
-          isSuspectedDuplicate,
-        },
-      },
-      { status: 201 }
-    );
+    try {
+      await newResponse.save();
+    } catch (error) {
+      if (retryScope && error instanceof Error && "code" in error && error.code === 11000) {
+        const saved = await SurveyResponse.collection.findOne(retryScope, { projection: { _id: 1, isOutOfScope: 1, isSuspectedDuplicate: 1, submissionHash: 1 } });
+        if (saved) return replay(saved as unknown as ISurveyResponse);
+      }
+      throw error;
+    }
+    if (!existingMatch) {
+      try {
+        const group = { campaignId: campaign._id, businessHash };
+        const matches = await SurveyResponse.collection.find(group, { projection: { _id: 1 } }).limit(2).sort({ submittedAt: 1, _id: 1 }).toArray();
+        const first = matches[0];
+        if (first && matches.length > 1) {
+          const later = {
+            ...group, _id: { $ne: first._id }, reviewStatus: "VALID" as const,
+            reviewedAt: null, isSuspectedDuplicate: { $ne: true },
+          };
+          const result = await SurveyResponse.updateMany(later, {
+            $set: {
+              reviewStatus: "PENDING_REVIEW", isSuspectedDuplicate: true, duplicateGroupId: String(first._id),
+              exclusionReason: "Trùng khớp 4 điểm nghiệp vụ với phiếu đã nộp trước đó.",
+            },
+          });
+          if (result.modifiedCount && String(first._id) !== String(newResponse._id)) {
+            newResponse.isSuspectedDuplicate = true;
+          }
+        }
+      } catch (error) {
+        incident("survey.reconcile");
+      }
+    }
+    return savedResponse(newResponse, 201);
   } catch (error) {
-    console.error("Error in survey submit route:", error);
+    incident("survey.failed");
     return NextResponse.json(
       {
         success: false,

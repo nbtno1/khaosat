@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import { queueAction } from "./account-mail.service";
 import { connectToDatabase } from "@/lib/db";
 import { User, IUser, UserRole } from "@/models/User";
 import bcrypt from "bcryptjs";
@@ -54,8 +56,23 @@ export class UserAdminService {
       technicalAdmins: roleMap["TECHNICAL_ADMIN"] || 0,
       systemAdmins: roleMap["SYSTEM_ADMIN"] || 0,
       localCoordinators: roleMap["LOCAL_COORDINATOR"] || 0,
-      reviewers: (roleMap["REVIEWER"] || 0) + (roleMap["CONTENT_ADMIN"] || 0) + (roleMap["PROGRESS_MONITOR"] || 0),
+      reviewers:
+        (roleMap["REVIEWER"] || 0) +
+        (roleMap["CONTENT_ADMIN"] || 0) +
+        (roleMap["PROGRESS_MONITOR"] || 0) +
+        (roleMap["SCHOOL_VIEWER"] || 0),
     };
+  }
+
+  /**
+   * Lấy thông tin 1 người dùng theo ID (loại bỏ passwordHash)
+   */
+  static async getUserById(id: string): Promise<Omit<IUser, "passwordHash"> | null> {
+    await connectToDatabase();
+    return (await User.findById(id).select("-passwordHash").lean()) as Omit<
+      IUser,
+      "passwordHash"
+    > | null;
   }
 
   /**
@@ -68,7 +85,7 @@ export class UserAdminService {
     const limit = Math.max(1, Math.min(100, options.limit || 20));
     const skip = (page - 1) * limit;
 
-    const filter: Record<string, any> = {};
+    const filter: Record<string, unknown> = {};
 
     if (options.role && options.role !== "ALL") {
       filter.role = options.role;
@@ -79,7 +96,7 @@ export class UserAdminService {
     }
 
     if (options.query && options.query.trim()) {
-      const q = options.query.trim();
+      const q = options.query.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       filter.$or = [
         { username: { $regex: q, $options: "i" } },
         { fullName: { $regex: q, $options: "i" } },
@@ -128,12 +145,14 @@ export class UserAdminService {
     }
 
     const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(data.password, salt);
+    const passwordHash = await bcrypt.hash(randomBytes(32).toString("hex"), salt);
 
     const newUser = await User.create({
       username: data.username.toLowerCase(),
       email: data.email.toLowerCase(),
       passwordHash,
+      pendingActivation: true,
+      ...(data.isActive === false ? {} : queueAction("activate")),
       fullName: data.fullName.trim(),
       organization: data.organization.trim(),
       role: data.role,
@@ -141,9 +160,9 @@ export class UserAdminService {
       isActive: data.isActive !== undefined ? data.isActive : true,
     });
 
-    const userObj = newUser.toObject();
-    delete (userObj as any).passwordHash;
-    return userObj;
+    const saved = await this.getUserById(String(newUser._id));
+    if (!saved) throw new Error("Tài khoản không còn tồn tại.");
+    return saved;
   }
 
   /**
@@ -166,6 +185,9 @@ export class UserAdminService {
         throw new Error(`Địa chỉ email "${data.email}" đã được sử dụng bởi tài khoản khác.`);
       }
       user.email = data.email.toLowerCase();
+      user.set("accountAction", undefined);
+      user.markModified("accountAction");
+      user.emailDeliveryStatus = "NONE";
     }
 
     if (data.fullName) user.fullName = data.fullName.trim();
@@ -174,12 +196,19 @@ export class UserAdminService {
     if (data.assignedProvinceCodes) user.assignedProvinceCodes = data.assignedProvinceCodes;
     if (typeof data.isActive === "boolean") user.isActive = data.isActive;
 
-    user.sessionVersion = (user.sessionVersion || 0) + 1;
+    user.$inc("sessionVersion", 1);
+    if (!user.isActive) {
+      user.set("accountAction", undefined);
+      user.markModified("accountAction");
+      user.emailDeliveryStatus = "NONE";
+    } else if (user.pendingActivation && (user.isModified("email") || user.isModified("isActive"))) {
+      user.set(queueAction("activate"));
+    }
     await user.save();
 
-    const userObj = user.toObject();
-    delete (userObj as any).passwordHash;
-    return userObj;
+    const saved = await this.getUserById(String(user._id));
+    if (!saved) throw new Error("Tài khoản không còn tồn tại.");
+    return saved;
   }
 
   /**
@@ -207,38 +236,19 @@ export class UserAdminService {
       user.failedLoginAttempts = 0;
       user.lockedUntil = null;
     }
-    user.sessionVersion = (user.sessionVersion || 0) + 1;
+    user.$inc("sessionVersion", 1);
+    if (!user.isActive) {
+      user.set("accountAction", undefined);
+      user.markModified("accountAction");
+      user.emailDeliveryStatus = "NONE";
+    } else if (user.pendingActivation && (user.isModified("email") || user.isModified("isActive"))) {
+      user.set(queueAction("activate"));
+    }
     await user.save();
 
     return user.isActive;
   }
 
-  /**
-   * Đặt lại mật khẩu tài khoản
-   */
-  static async resetPassword(id: string, newPassword: string): Promise<void> {
-    await connectToDatabase();
-
-    if (!newPassword || newPassword.length < 6) {
-      throw new Error("Mật khẩu mới phải có ít nhất 6 ký tự.");
-    }
-
-    const user = await User.findById(id);
-    if (!user) {
-      throw new Error("Không tìm thấy người dùng.");
-    }
-
-    const salt = await bcrypt.genSalt(10);
-    user.passwordHash = await bcrypt.hash(newPassword, salt);
-    user.failedLoginAttempts = 0;
-    user.lockedUntil = null;
-    user.sessionVersion = (user.sessionVersion || 0) + 1;
-    await user.save();
-  }
-
-  /**
-   * Xóa tài khoản
-   */
   static async deleteUser(id: string, requesterUserId?: string): Promise<void> {
     await connectToDatabase();
 

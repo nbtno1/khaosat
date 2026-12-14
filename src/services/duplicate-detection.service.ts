@@ -44,7 +44,8 @@ export interface ReviewFilter {
 
 export class DuplicateDetectionService {
   /**
-   * Truy vấn các nhóm phản hồi bị nghi trùng theo businessHash
+   * Truy vấn các nhóm phản hồi bị nghi trùng theo businessHash.
+   * Quy tắc nghiệp vụ bắt buộc: Một nhóm nghi trùng phải có tối thiểu 2 phiếu (>= 2) để có căn cứ đối chiếu.
    */
   static async getDuplicateGroups(
     filter: ReviewFilter = {}
@@ -61,18 +62,20 @@ export class DuplicateDetectionService {
     if (filter.provinceCode) {
       matchQuery["part1.provinceCode"] = filter.provinceCode;
     }
-    // Find flagged groups first, then include earlier submissions in the same campaign.
-    const candidates = await SurveyResponse.find(matchQuery).select('campaignId businessHash').lean();
+
+    const candidates = await SurveyResponse.find(matchQuery).select("campaignId businessHash").lean();
     const matchGroups = new Map<string, { campaignId: Types.ObjectId; businessHash: string }>();
     for (const { campaignId, businessHash } of candidates) {
-      matchGroups.set(String(campaignId) + ':' + businessHash, { campaignId, businessHash });
+      matchGroups.set(String(campaignId) + ":" + businessHash, { campaignId, businessHash });
     }
     if (!matchGroups.size) return [];
+
     const responses = await SurveyResponse.find({ $or: [...matchGroups.values()] })
-      .sort({ submittedAt: 1, _id: 1 }).lean();
+      .sort({ submittedAt: 1, _id: 1 })
+      .lean();
     const groupMap = new Map<string, typeof responses>();
     for (const response of responses) {
-      const key = String(response.campaignId) + ':' + response.businessHash;
+      const key = String(response.campaignId) + ":" + response.businessHash;
       const members = groupMap.get(key) ?? [];
       members.push(response);
       groupMap.set(key, members);
@@ -81,7 +84,15 @@ export class DuplicateDetectionService {
     const result: DuplicateGroupItem[] = [];
 
     for (const resList of groupMap.values()) {
-      if (filter.reviewStatus && filter.reviewStatus !== 'ALL' && !resList.some(item => item.reviewStatus === filter.reviewStatus)) continue;
+      // Bắt buộc >= 2 phiếu mới tạo thành nhóm đối chiếu hợp lệ
+      if (resList.length < 2) continue;
+      if (
+        filter.reviewStatus &&
+        filter.reviewStatus !== "ALL" &&
+        !resList.some((item) => item.reviewStatus === filter.reviewStatus)
+      ) {
+        continue;
+      }
       const first = resList[0];
       const gId = first._id.toString();
 
@@ -104,9 +115,12 @@ export class DuplicateDetectionService {
           reviewStatus: r.reviewStatus,
           reviewedAt: r.reviewedAt,
           reviewRevision: r.reviewRevision ?? 0,
-          reviewHistory: (r.reviewHistory ?? []).map(entry => ({
-            actorRole: entry.actorRole, previousStatus: entry.previousStatus, decision: entry.decision,
-            at: entry.at.toISOString(), reason: entry.reason,
+          reviewHistory: (r.reviewHistory ?? []).map((entry) => ({
+            actorRole: entry.actorRole,
+            previousStatus: entry.previousStatus,
+            decision: entry.decision,
+            at: entry.at.toISOString(),
+            reason: entry.reason,
           })),
           exclusionReason: r.exclusionReason,
           isOutOfScope: r.isOutOfScope,
@@ -126,50 +140,76 @@ export class DuplicateDetectionService {
     decision: DuplicateDecision,
     reason: string,
     reviewer: { id: string; role: DuplicateReviewerRole },
-    expectedRevision: number,
+    expectedRevision: number
   ) {
-    if (!reason.trim() || reason.length > 500) throw new DuplicateDecisionError(400, 'Vui lòng ghi căn cứ thẩm tra, tối đa 500 ký tự.');
+    if (!reason.trim() || reason.length > 500) {
+      throw new DuplicateDecisionError(400, "Vui lòng ghi căn cứ thẩm tra, tối đa 500 ký tự.");
+    }
     await connectToDatabase();
-    const response = await SurveyResponse.findById(responseId).select('campaignId businessHash reviewStatus reviewedAt reviewRevision').lean();
-    if (!response) throw new DuplicateDecisionError(404, 'Không tìm thấy phiếu.');
+    const response = await SurveyResponse.findById(responseId)
+      .select("campaignId businessHash reviewStatus reviewedAt reviewRevision")
+      .lean();
+    if (!response) throw new DuplicateDecisionError(404, "Không tìm thấy phiếu.");
 
     const group = { campaignId: response.campaignId, businessHash: response.businessHash };
     const [numberOfMembers, hasFlag] = await Promise.all([
       SurveyResponse.countDocuments(group).limit(2),
       SurveyResponse.exists({ ...group, isSuspectedDuplicate: true }),
     ]);
-    if (numberOfMembers < 2 || !hasFlag) throw new DuplicateDecisionError(404, 'Phiếu không thuộc nhóm nghi trùng có đủ phiếu đối chiếu.');
+    if (numberOfMembers < 2 || !hasFlag) {
+      throw new DuplicateDecisionError(404, "Phiếu không thuộc nhóm nghi trùng có đủ phiếu đối chiếu.");
+    }
 
     const revision = response.reviewRevision ?? 0;
     const override = Boolean(response.reviewedAt);
-    if (revision !== expectedRevision) throw new DuplicateDecisionError(409, 'Quyết định vừa thay đổi. Tải lại trước khi xử lý.');
-    if (override && reviewer.role !== 'TECHNICAL_ADMIN') {
-      throw new DuplicateDecisionError(403, 'Phiếu đã chốt. Chỉ Cục CNTT có quyền sửa quyết định.');
+    if (revision !== expectedRevision) {
+      throw new DuplicateDecisionError(409, "Quyết định vừa thay đổi. Tải lại trước khi xử lý.");
+    }
+    if (override && reviewer.role !== "TECHNICAL_ADMIN") {
+      throw new DuplicateDecisionError(403, "Phiếu đã chốt. Chỉ Cục CNTT có quyền sửa quyết định.");
     }
     if (override && decision === response.reviewStatus) {
-      throw new DuplicateDecisionError(409, 'Quyết định mới trùng với quyết định đã lưu.');
+      throw new DuplicateDecisionError(409, "Quyết định mới trùng với quyết định đã lưu.");
     }
 
     const entry: StoredReviewDecision = {
-      actorId: new Types.ObjectId(reviewer.id), actorRole: reviewer.role, previousStatus: response.reviewStatus,
-      decision, reason: reason.trim(), at: new Date(),
+      actorId: new Types.ObjectId(reviewer.id),
+      actorRole: reviewer.role,
+      previousStatus: response.reviewStatus,
+      decision,
+      reason: reason.trim(),
+      at: new Date(),
     };
-    const revisionFilter = revision === 0
-      ? { $or: [{ reviewRevision: 0 }, { reviewRevision: { $exists: false } }] }
-      : { reviewRevision: revision };
-    const updated = await SurveyResponse.updateOne({
-      _id: response._id, ...revisionFilter, ...(reviewer.role === 'SCHOOL_VIEWER' ? { reviewedAt: null } : {}),
-    }, {
-      $set: { reviewStatus: decision, reviewedAt: entry.at, reviewedBy: entry.actorId, exclusionReason: decision === 'EXCLUDED' ? entry.reason : null },
-      $inc: { reviewRevision: 1 },
-      $push: { reviewHistory: entry },
-    }, { runValidators: true });
-    if (updated.modifiedCount !== 1) throw new DuplicateDecisionError(409, 'Quyết định vừa thay đổi. Tải lại trước khi xử lý.');
+    const revisionFilter =
+      revision === 0
+        ? { $or: [{ reviewRevision: 0 }, { reviewRevision: { $exists: false } }] }
+        : { reviewRevision: revision };
+    const updated = await SurveyResponse.updateOne(
+      {
+        _id: response._id,
+        ...revisionFilter,
+        ...(reviewer.role === "SCHOOL_VIEWER" ? { reviewedAt: null } : {}),
+      },
+      {
+        $set: {
+          reviewStatus: decision,
+          reviewedAt: entry.at,
+          reviewedBy: entry.actorId,
+          exclusionReason: decision === "EXCLUDED" ? entry.reason : null,
+        },
+        $inc: { reviewRevision: 1 },
+        $push: { reviewHistory: entry },
+      },
+      { runValidators: true }
+    );
+    if (updated.modifiedCount !== 1) {
+      throw new DuplicateDecisionError(409, "Quyết định vừa thay đổi. Tải lại trước khi xử lý.");
+    }
     return { entry, override, revision: revision + 1 };
   }
 
   /**
-   * Thống kê tổng hợp số liệu nghi trùng
+   * Thống kê tổng hợp số liệu nghi trùng (chỉ tính các nhóm đối chiếu hợp lệ có >= 2 phiếu)
    */
   static async getDuplicateStats(campaignId?: string): Promise<{
     totalSuspected: number;
@@ -184,16 +224,43 @@ export class DuplicateDetectionService {
       query.campaignId = new Types.ObjectId(campaignId);
     }
 
-    const [totalSuspected, pendingReview, resolvedValid, resolvedExcluded] =
-      await Promise.all([
-        SurveyResponse.countDocuments(query),
-        SurveyResponse.countDocuments({ ...query, reviewStatus: "PENDING_REVIEW" }),
-        SurveyResponse.countDocuments({ ...query, reviewStatus: "VALID" }),
-        SurveyResponse.countDocuments({ ...query, reviewStatus: "EXCLUDED" }),
-      ]);
+    const candidates = await SurveyResponse.find(query).select("campaignId businessHash").lean();
+    const matchGroups = new Map<string, { campaignId: Types.ObjectId; businessHash: string }>();
+    for (const { campaignId: cId, businessHash } of candidates) {
+      matchGroups.set(String(cId) + ":" + businessHash, { campaignId: cId, businessHash });
+    }
+    if (!matchGroups.size) {
+      return { totalSuspected: 0, pendingReview: 0, resolvedValid: 0, resolvedExcluded: 0 };
+    }
+
+    const members = await SurveyResponse.find({ $or: [...matchGroups.values()] })
+      .select("campaignId businessHash isSuspectedDuplicate reviewStatus reviewedAt")
+      .lean();
+
+    const grouped = new Map<string, typeof members>();
+    for (const m of members) {
+      const k = String(m.campaignId) + ":" + m.businessHash;
+      const arr = grouped.get(k) ?? [];
+      arr.push(m);
+      grouped.set(k, arr);
+    }
+
+    let pendingReview = 0;
+    let resolvedValid = 0;
+    let resolvedExcluded = 0;
+
+    for (const arr of grouped.values()) {
+      if (arr.length < 2) continue;
+      for (const r of arr) {
+        if (!r.isSuspectedDuplicate && !r.reviewedAt) continue;
+        if (r.reviewStatus === "PENDING_REVIEW") pendingReview += 1;
+        else if (r.reviewStatus === "VALID") resolvedValid += 1;
+        else if (r.reviewStatus === "EXCLUDED") resolvedExcluded += 1;
+      }
+    }
 
     return {
-      totalSuspected,
+      totalSuspected: pendingReview + resolvedValid + resolvedExcluded,
       pendingReview,
       resolvedValid,
       resolvedExcluded,

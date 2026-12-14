@@ -16,6 +16,8 @@ import {
   BookOpen,
   Calendar,
   Layers,
+  Check,
+  X,
 } from "lucide-react";
 
 interface StepDynamicEvaluationProps {
@@ -47,6 +49,7 @@ export const StepDynamicEvaluation: React.FC<StepDynamicEvaluationProps> = ({
   onNextToPart4,
 }) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showIntroModal, setShowIntroModal] = useState<boolean>(true);
 
   const currentWgId = activeWorkgroupIds[currentPart3Index];
   const totalActive = activeWorkgroupIds.length;
@@ -248,10 +251,135 @@ export const StepDynamicEvaluation: React.FC<StepDynamicEvaluationProps> = ({
         </div>
       </div>
 
+      {/* Thông báo hướng dẫn gọn có nút xem lại */}
+      <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-2.5 flex items-center justify-between gap-2 text-[13.5px]">
+        <span className="text-slate-700">
+          Đánh giá lần lượt <strong>{totalActive} nhóm công việc</strong>: Vai trò → Mức năng lực (1–4) → Khó khăn → Chuyên đề học.
+        </span>
+        <button
+          type="button"
+          onClick={() => setShowIntroModal(true)}
+          className="shrink-0 text-[13px] font-semibold text-[#12457a] hover:underline cursor-pointer"
+        >
+          Xem hướng dẫn
+        </button>
+      </div>
+
+      {/* POPUP THÔNG BÁO RÕ RÀNG KHI VÀO BƯỚC 3 */}
+      {showIntroModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-5 py-4 bg-gradient-to-r from-[#0e2d52] to-[#164b87] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Layers className="w-5 h-5 text-sky-200" />
+                <h3 className="text-[16px] sm:text-[17px] font-bold">
+                  Bạn sắp bước vào Phần III ({totalActive} nhóm công việc)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowIntroModal(false)}
+                aria-label="Đóng thông báo"
+                className="p-1 rounded-lg text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-[14px] text-slate-700">
+              <p className="leading-relaxed">
+                Dựa trên các nhóm công việc bạn đã chọn ở Bước 2, ở bước này bạn sẽ thực hiện lần lượt từng nhóm với <strong>4 thao tác ngắn gọn</strong>:
+              </p>
+
+              <div className="space-y-2.5">
+                <div className="p-3 rounded-xl bg-sky-50/80 border border-sky-100 flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-md bg-[#12457a] text-white font-bold text-[12.5px] flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <div>
+                    <strong className="text-slate-900">Chọn vai trò đảm nhận:</strong> Trực tiếp thực hiện, Tham mưu, Kiểm tra/giám sát hoặc Phê duyệt.
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-sky-50/80 border border-sky-100 flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-md bg-[#12457a] text-white font-bold text-[12.5px] flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <div>
+                    <strong className="text-slate-900">Tự chấm mức năng lực (1–4):</strong> Từ Mức 1 (Chưa vững) đến Mức 4 (Chuyên sâu).
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-sky-50/80 border border-sky-100 flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-md bg-[#12457a] text-white font-bold text-[12.5px] flex items-center justify-center shrink-0">
+                    3
+                  </span>
+                  <div>
+                    <strong className="text-slate-900">Chọn khó khăn chính (nếu đang làm):</strong> Chọn tối đa 2 khó khăn gặp phải khi thực hiện.
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-sky-50/80 border border-sky-100 flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-md bg-[#12457a] text-white font-bold text-[12.5px] flex items-center justify-center shrink-0">
+                    4
+                  </span>
+                  <div>
+                    <strong className="text-slate-900">Chọn chuyên đề &amp; mức độ cần học:</strong> Đánh dấu các nội dung muốn được bồi dưỡng.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowIntroModal(false)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#12457a] hover:bg-[#0e3660] text-white font-bold text-[14px] shadow-xs cursor-pointer"
+              >
+                <Check className="w-4 h-4" />
+                <span>Đã hiểu, bắt đầu đánh giá</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POPUP CẢNH BÁO KHI CHƯA CHỌN ĐỦ CÂU Ở NHÓM HIỆN TẠI */}
       {errorMsg && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-xl flex items-center gap-3 text-[15.5px] font-medium">
-          <AlertCircle className="w-5 h-5 shrink-0 text-rose-600" />
-          <span>{errorMsg}</span>
+        <div role="alertdialog" aria-modal="true" aria-labelledby="evaluation-error-title" aria-describedby="evaluation-error-text"
+          onKeyDown={event => { if (event.key === "Escape") setErrorMsg(null); }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-rose-200 overflow-hidden">
+            <div className="px-5 py-4 bg-rose-600 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="w-5 h-5 shrink-0" />
+                <h3 id="evaluation-error-title" className="text-[16px] font-bold">Chưa hoàn thành nhóm hiện tại</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMsg(null)}
+                aria-label="Đóng thông báo"
+                className="p-1 rounded-lg text-rose-100 hover:text-white hover:bg-white/10 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p id="evaluation-error-text" className="text-[15px] text-slate-700 leading-relaxed font-medium">
+                {errorMsg}
+              </p>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setErrorMsg(null)}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-[14px] cursor-pointer shadow-xs"
+                >
+                  Đã hiểu, bổ sung ngay
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
